@@ -1,5 +1,8 @@
 (() => {
+  const pronunciationRate = 0.8;
   const player = new Audio();
+  player.defaultPlaybackRate = pronunciationRate;
+  player.playbackRate = pronunciationRate;
   const synth = window.speechSynthesis;
   let speaking = null;
   let latestClick = 0;
@@ -14,7 +17,7 @@
 
     const utterance = new SpeechSynthesisUtterance(word);
     utterance.lang = "en-US";
-    utterance.rate = 0.9;
+    utterance.rate = pronunciationRate;
     const localEnglish = synth.getVoices().filter(voice => voice.localService && /^en(?:-|$)/i.test(voice.lang));
     const voice = localEnglish.find(voice => voice.lang === "en-US") || localEnglish[0];
     if (voice) utterance.voice = voice;
