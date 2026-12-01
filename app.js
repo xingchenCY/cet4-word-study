@@ -396,6 +396,139 @@
     renderPage();
   });
 
+  function exportProgress() {
+    const exported = Object.fromEntries(Object.entries({ full: "full", common: "common" }).map(([destination, bookId]) => {
+      const saved = bookId === currentBookId ? state : loadState(bookId);
+      const spellings = new Map(books[bookId].words.map(entry => [String(entry.id), entry.word]));
+      const byWord = marks => Object.fromEntries(Object.entries(marks)
+        .filter(([id]) => spellings.has(id))
+        .map(([id, value]) => [spellings.get(id), value]));
+      return [destination, {
+        known: byWord(saved.known),
+        review: byWord(saved.review),
+        today: { date: saved.today.date, done: byWord(saved.today.done) }
+      }];
+    }));
+    const backup = { type: "cet4-word-study-progress", version: 1, books: exported };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "四级词汇进度-" + todayKey() + ".json";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
+  document.getElementById("export-progress").addEventListener("click", exportProgress);
+
+  const importFile = document.getElementById("import-progress-file");
+  const progressReport = document.getElementById("progress-report");
+  const progressMessage = document.getElementById("progress-message");
+  const unmatchedDetails = document.getElementById("progress-unmatched");
+  const unmatchedWords = document.getElementById("progress-unmatched-words");
+
+  function showProgressResult(message, unmatched = []) {
+    progressReport.hidden = false;
+    progressMessage.textContent = message;
+    unmatchedDetails.open = false;
+    unmatchedDetails.hidden = unmatched.length === 0;
+    unmatchedWords.textContent = unmatched.join("、");
+  }
+
+  function validBackup(backup) {
+    const isRecord = value => value && typeof value === "object" && !Array.isArray(value);
+    const validMarks = (marks, check) => isRecord(marks) &&
+      Object.entries(marks).every(([word, value]) => word.trim() && check(value));
+    const timestamp = value => Number.isFinite(value) && value >= 0;
+    return backup?.type === "cet4-word-study-progress" && backup.version === 1 &&
+      ["full", "common"].every(bookId => {
+        const book = backup.books?.[bookId];
+        return validMarks(book?.known, timestamp) &&
+          validMarks(book.review, value => isRecord(value) && timestamp(value.addedAt) &&
+            timestamp(value.lastReviewedAt) && Number.isInteger(value.attempts) && value.attempts > 0) &&
+          typeof book.today?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(book.today.date) &&
+          validMarks(book.today.done, value => value === true);
+      });
+  }
+
+  function importProgress(backup) {
+    const normalize = word => word.trim().toLowerCase();
+    const entries = bookId => new Map(books[bookId].words.map(entry => [normalize(entry.word), entry.id]));
+    const byWord = { full: entries("full"), common: entries("common") };
+    const target = { full: loadState("full"), common: loadState("common") };
+    const changed = new Set();
+    const unmatched = new Map();
+    let added = 0;
+    let retained = 0;
+
+    for (const bookId of ["full", "common"]) {
+      const source = backup.books[bookId];
+      const today = source.today.date === todayKey() ? source.today.done : {};
+      const spellings = new Set([...Object.keys(source.known), ...Object.keys(source.review), ...Object.keys(today)]);
+      for (const spelling of spellings) {
+        const word = normalize(spelling);
+        const destination = byWord[bookId].has(word) ? bookId : "full";
+        const id = byWord[destination].get(word);
+        if (id === undefined) {
+          unmatched.set(word, spelling);
+          continue;
+        }
+        const saved = target[destination];
+        const mark = Object.hasOwn(source.review, spelling) ? "review"
+          : Object.hasOwn(source.known, spelling) ? "known" : null;
+        if (mark && (Object.hasOwn(saved.known, id) || Object.hasOwn(saved.review, id))) {
+          retained += 1;
+        } else if (mark) {
+          saved[mark][id] = source[mark][spelling];
+          added += 1;
+          changed.add(destination);
+        }
+        if (Object.hasOwn(today, spelling) && !Object.hasOwn(saved.today.done, id)) {
+          saved.today.done[id] = true;
+          changed.add(destination);
+        }
+      }
+    }
+
+    for (const bookId of changed) {
+      localStorage.setItem(storageKey(bookId), JSON.stringify(target[bookId]));
+    }
+    state = target[currentBookId];
+    page = 1;
+    renderPage();
+    const missing = [...unmatched.values()];
+    const result = "已导入 " + added + " 条标记，保留 " + retained + " 条已有标记。";
+    showProgressResult(result + (missing.length
+      ? " 有 " + missing.length + " 个单词未匹配，请保留原备份。"
+      : ""), missing);
+  }
+
+  document.getElementById("import-progress").addEventListener("click", () => importFile.click());
+  importFile.addEventListener("change", async () => {
+    const file = importFile.files[0];
+    importFile.value = "";
+    if (!file) return;
+    let backup;
+    try {
+      backup = JSON.parse(await file.text());
+    } catch {
+      showProgressResult("无法读取这份进度文件，请选择网页导出的 JSON 备份。");
+      return;
+    }
+    if (!validBackup(backup)) {
+      showProgressResult("进度文件格式不符，请选择网页导出的 JSON 备份。");
+      return;
+    }
+    try {
+      importProgress(backup);
+    } catch {
+      state = loadState(currentBookId);
+      renderPage();
+      showProgressResult("未能完成进度导入，请保留备份并重试。");
+    }
+  });
+
   for (const option of nodes.bookSelect.options) {
     const book = books[option.value];
     option.textContent = book.label + " · " + book.words.length + "词";

@@ -9,8 +9,8 @@
   <script defer src="vocabulary.js"></script>
   <script defer src="common-words.js"></script>
   <script defer src="similar-words.js"></script>
-  <script defer src="word-audio.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="word-audio.js?v=2"></script>
+  <script defer src="app.js?v=2"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -52,10 +52,22 @@
         </nav>
         <div class="topline">
           <div class="breadcrumb" id="breadcrumb">我的词库 <span aria-hidden="true">/</span> CET-4</div>
-          <div class="storage-status" id="storage-status">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h11l3 3v12H5z"></path><path d="M8 4.5v5h8v-5M8 19.5v-6h8v6"></path></svg>
-            <span>保存在此浏览器</span>
+          <div class="progress-tools">
+            <div class="storage-status" id="storage-status">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h11l3 3v12H5z"></path><path d="M8 4.5v5h8v-5M8 19.5v-6h8v6"></path></svg>
+              <span>保存在此浏览器</span>
+            </div>
+            <button class="page-button" id="export-progress" type="button">导出进度</button>
+            <button class="page-button" id="import-progress" type="button">导入进度</button>
+            <input id="import-progress-file" type="file" accept=".json,application/json" hidden>
           </div>
+        </div>
+        <div class="progress-report" id="progress-report" hidden>
+          <p id="progress-message" role="status"></p>
+          <details id="progress-unmatched" hidden>
+            <summary>查看未匹配单词</summary>
+            <p id="progress-unmatched-words"></p>
+          </details>
         </div>
         <header class="page-heading">
           <div>

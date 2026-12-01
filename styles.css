@@ -72,7 +72,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent-ring
 .main { min-width: 0; padding: 25px clamp(20px, 4vw, 54px) 42px; }
 .main-inner { width: min(100%, 1320px); margin: 0 auto; }
 .mobile-nav { display: none; }
-.topline { min-height: 35px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 21px; }
+.topline { min-height: 35px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 21px; }
+.progress-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.progress-report { margin: -10px 0 18px; color: var(--ink-soft); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.progress-report p { margin: 0; }
+.progress-report summary { cursor: pointer; }
 .breadcrumb { color: var(--muted); font-size: 12px; }
 .storage-status { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; }
 .storage-status svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -235,6 +239,7 @@ tbody tr:hover { background: var(--row-hover-bg); }
   .action-button { min-width: 68px; min-height: 40px; }
   .table-footer { min-height: 58px; padding: 9px 12px; font-size: 10px; }
   .page-button { min-width: 58px; min-height: 38px; padding: 0 7px; font-size: 10px; }
+  .progress-tools .page-button { min-height: 44px; }
   .source-note { margin: 13px 2px 0; }
   .toast { right: 14px; bottom: 14px; }
 }

@@ -1,19 +1,17 @@
 (() => {
+  const player = new Audio();
   const synth = window.speechSynthesis;
   let speaking = null;
+  let latestClick = 0;
 
   if (synth) synth.getVoices();
 
-  function play(word, onError) {
+  function playWithDeviceVoice(word, onError) {
     if (!synth || !window.SpeechSynthesisUtterance) {
       onError();
       return;
     }
 
-    if (speaking) {
-      speaking = null;
-      synth.cancel();
-    }
     const utterance = new SpeechSynthesisUtterance(word);
     utterance.lang = "en-US";
     utterance.rate = 0.9;
@@ -30,6 +28,19 @@
     };
     speaking = utterance;
     synth.speak(utterance);
+  }
+
+  function play(word, onError) {
+    const click = ++latestClick;
+    if (speaking) {
+      speaking = null;
+      synth.cancel();
+    }
+
+    player.src = "audio/w-" + encodeURIComponent(word.toLowerCase()) + ".mp3";
+    player.play().catch(() => {
+      if (click === latestClick) playWithDeviceVoice(word, onError);
+    });
   }
 
   window.wordAudio = { play };

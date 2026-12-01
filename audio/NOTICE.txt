@@ -1,0 +1,9 @@
+US English pronunciations synthesized using the CMU Flite "slt" voice
+by Alan W Black through the FFmpeg flite filter.
+
+Flite and its voice carry permissive licenses. See FLITE-LICENSE.txt
+and the voice's original copyright notice:
+https://github.com/festvox/flite/blob/6c9f20dc915b17f5619340069889db0aa007fcdc/lang/cmu_us_slt/cmu_us_slt.c#L1-L33
+
+FFmpeg filter documentation:
+https://ffmpeg.org/ffmpeg-filters.html#flite
