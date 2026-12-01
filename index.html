@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f0ece5">
+  <title>四级词汇自习室</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="vocabulary.js"></script>
+  <script defer src="common-words.js"></script>
+  <script defer src="similar-words.js"></script>
+  <script defer src="word-audio.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="主导航">
+      <a class="brand" href="#top" aria-label="四级词汇自习室首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4.5 5.5c2.9-.8 5.1-.5 7.5 1v12c-2.4-1.5-4.6-1.8-7.5-1z"></path><path d="M19.5 5.5c-2.9-.8-5.1-.5-7.5 1v12c2.4-1.5 4.6-1.8 7.5-1z"></path><path d="M12 6.5v12"></path></svg>
+        </span>
+        <span class="brand-name">四级词汇自习室</span>
+      </a>
+      <p class="nav-label">学习</p>
+      <nav class="nav-list">
+        <button class="nav-item" type="button" data-view="list" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"></path><path d="M4 6h.01M4 12h.01M4 18h.01"></path></svg>
+          <span>词汇列表</span>
+        </button>
+        <button class="nav-item" type="button" data-view="review" aria-current="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h11v16l-5.5-3.4-5.5 3.4z"></path><path d="M9.5 8h5"></path></svg>
+          <span>待复习</span><span class="nav-count" data-review-count>0</span>
+        </button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="local-label"><span class="local-dot" aria-hidden="true"></span><span>本地学习记录</span></div>
+        <p class="local-note">保存在当前浏览器<br>无需登录</p>
+      </div>
+    </aside>
+
+    <main class="main" id="top">
+      <div class="main-inner">
+        <nav class="mobile-nav" aria-label="学习导航">
+          <button class="nav-item" type="button" data-view="list" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"></path><path d="M4 6h.01M4 12h.01M4 18h.01"></path></svg>
+            <span>词汇列表</span>
+          </button>
+          <button class="nav-item" type="button" data-view="review" aria-current="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h11v16l-5.5-3.4-5.5 3.4z"></path></svg>
+            <span>待复习</span><span class="nav-count" data-review-count>0</span>
+          </button>
+        </nav>
+        <div class="topline">
+          <div class="breadcrumb" id="breadcrumb">我的词库 <span aria-hidden="true">/</span> CET-4</div>
+          <div class="storage-status" id="storage-status">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h11l3 3v12H5z"></path><path d="M8 4.5v5h8v-5M8 19.5v-6h8v6"></path></svg>
+            <span>保存在此浏览器</span>
+          </div>
+        </div>
+        <header class="page-heading">
+          <div>
+            <h1 id="page-title">四级词汇</h1>
+            <p id="page-description">单词、音标与中文释义，按词库顺序逐个标记。</p>
+          </div>
+          <div class="heading-note" id="heading-note">
+            <label for="book-select">词书</label>
+            <select id="book-select" aria-label="选择要学习的词书">
+              <option value="full">四级完整词表</option>
+              <option value="common">四级常用词</option>
+            </select>
+            <span class="book-size" id="book-size"></span>
+          </div>
+        </header>
+
+        <section class="stats" aria-label="学习统计">
+          <article class="stat">
+            <div class="stat-label"><span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4.5h14v15H5z"></path><path d="M8 8h8M8 12h8M8 16h5"></path></svg></span>词库总数</div>
+            <div class="stat-value" id="total-count">0</div>
+          </article>
+          <article class="stat">
+            <div class="stat-label"><span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.3 4.2L19 7"></path></svg></span>已认识</div>
+            <div class="stat-value" id="known-count">0</div>
+          </article>
+          <article class="stat">
+            <div class="stat-label"><span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.5 4.5h11v16l-5.5-3.4-5.5 3.4z"></path></svg></span>待复习</div>
+            <div class="stat-value" id="review-count">0</div>
+          </article>
+          <article class="stat">
+            <div class="stat-label"><span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7v5l3.3 2"></path></svg></span>今日处理</div>
+            <div class="stat-value" id="today-count">0</div>
+          </article>
+        </section>
+
+        <section class="list-panel" aria-labelledby="panel-title">
+          <div class="panel-heading">
+            <div><p class="section-kicker" id="panel-kicker">大学英语四级 · 核心词汇</p><h2 id="panel-title">词汇列表</h2></div>
+            <div class="result-summary" id="result-summary"></div>
+          </div>
+          <div class="controls">
+            <div class="filter-tabs" id="filter-tabs" aria-label="筛选词汇"></div>
+            <label class="search-box">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"></circle><path d="m16 16 4 4"></path></svg>
+              <input id="word-search" type="search" autocomplete="off" placeholder="搜索单词、音标或释义">
+            </label>
+          </div>
+          <div class="table-wrap" id="word-table">
+            <table aria-label="四级词汇">
+              <thead><tr><th scope="col" class="order-column">词序</th><th scope="col" class="word-column">单词</th><th scope="col">中文释义</th><th scope="col" class="action-column">学习标记</th></tr></thead>
+              <tbody id="word-rows"></tbody>
+            </table>
+          </div>
+          <div class="empty-state" id="empty-state" hidden>
+            <div class="empty-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.5 4.5h11v16l-5.5-3.4-5.5 3.4z"></path><path d="M9.5 8h5"></path></svg></div>
+            <h3 id="empty-title"></h3><p id="empty-description"></p>
+            <button class="empty-cta" id="empty-action" type="button" hidden>返回词汇列表</button>
+          </div>
+          <footer class="table-footer" id="table-footer">
+            <div id="range-label"></div>
+            <div class="pagination"><button class="page-button" id="previous-page" type="button">上一页</button><span class="page-number" id="page-number"></span><button class="page-button" id="next-page" type="button">下一页</button></div>
+          </footer>
+        </section>
+        <p class="source-note">两本词表均使用 <a href="https://github.com/skywind3000/ECDICT/tree/39cfb9672c0906b63569e0453c2e6abfb9ab182a" target="_blank" rel="noreferrer">ECDICT</a>，按其当代语料词频排序。<a href="ECDICT-LICENSE.txt" target="_blank" rel="noreferrer">MIT 许可证</a></p>
+      </div>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
