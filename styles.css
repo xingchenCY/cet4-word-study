@@ -119,7 +119,7 @@ th { height: 39px; padding: 0 10px; color: var(--muted); background: var(--table
 th:first-child, td:first-child { padding-left: 22px; }
 th:last-child, td:last-child { padding-right: 22px; }
 .order-column { width: 58px; }
-.word-column { width: 210px; }
+.word-column { width: 220px; }
 .level-column { width: 68px; text-align: center; }
 .frequency-column { width: 70px; text-align: right; }
 .action-column { width: 188px; text-align: right; }
@@ -129,7 +129,7 @@ tbody tr:hover { background: var(--row-hover-bg); }
 .word-order { color: var(--order-ink); font-size: 12px; font-variant-numeric: tabular-nums; }
 .word-name { min-width: 0; }
 .word-speak { max-width: 100%; min-height: 30px; display: inline-flex; align-items: baseline; gap: 7px; padding: 2px 0; border: 0; border-radius: 5px; color: inherit; background: transparent; text-align: left; cursor: pointer; }
-.word-title { overflow-wrap: anywhere; color: var(--word-ink); font-family: Georgia, "Times New Roman", serif; font-size: 18px; line-height: 1.18; font-weight: 700; }
+.word-title { white-space: nowrap; color: var(--word-ink); font-family: Georgia, "Times New Roman", serif; font-size: 18px; line-height: 1.18; font-weight: 700; }
 .speaker-icon { width: 14px; height: 14px; flex: 0 0 auto; fill: none; stroke: var(--muted); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transform: translateY(1px); }
 .word-speak:hover .word-title, .word-speak:hover .speaker-icon { color: var(--accent-dark); stroke: var(--accent-dark); }
 .word-ipa { margin-top: 4px; overflow-wrap: anywhere; color: var(--muted); font-size: 11px; line-height: 1.25; }
@@ -182,7 +182,6 @@ tbody tr:hover { background: var(--row-hover-bg); }
   :root { --sidebar-width: 205px; }
   .main { padding-right: 25px; padding-left: 25px; }
   .order-column { width: 50px; }
-  .word-column { width: 160px; }
   .level-column { width: 54px; }
   .frequency-column { width: 54px; }
   .action-column { width: 164px; }
