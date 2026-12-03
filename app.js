@@ -1,4 +1,6 @@
 (() => {
+  const pdfBookKey = "cet4-word-study-pdf-order-v1";
+  const pdfWordCount = 1367;
   const books = {
     full: {
       label: "四级完整词表",
@@ -11,6 +13,8 @@
       words: window.CET4_COMMON_WORDS || []
     }
   };
+  const savedPdfWords = loadPdfWords();
+  if (savedPdfWords) books.pdf = pdfBook(savedPdfWords);
   const pageSize = 25;
   let currentBookId = loadSelectedBook();
   let words = books[currentBookId].words;
@@ -50,6 +54,41 @@
     storageStatus: document.getElementById("storage-status").querySelector("span")
   };
 
+  function normalizedWord(word) {
+    return word.trim().toLowerCase();
+  }
+
+  function parsePdfWords(data) {
+    if (data?.type !== "cet4-pdf-order" || data.version !== 1 ||
+        !Array.isArray(data.words) || data.words.length !== pdfWordCount) return null;
+    const seen = new Set();
+    const isText = (value, maxLength) => typeof value === "string" &&
+      value.length <= maxLength && !/[\x00-\x1f\x7f]/.test(value);
+    const words = [];
+    for (const [index, entry] of data.words.entries()) {
+      if (!entry || entry.id !== index + 1 || typeof entry.word !== "string" ||
+          !/^[a-z0-9][a-z0-9.-]{0,63}$/i.test(entry.word) ||
+          !isText(entry.ipa, 100) || !isText(entry.meaning, 1000) || !entry.meaning.trim()) return null;
+      const spelling = normalizedWord(entry.word);
+      if (seen.has(spelling)) return null;
+      seen.add(spelling);
+      words.push({ id: entry.id, word: entry.word, ipa: entry.ipa, meaning: entry.meaning });
+    }
+    return words;
+  }
+
+  function loadPdfWords() {
+    try {
+      return parsePdfWords(JSON.parse(localStorage.getItem(pdfBookKey) || "null"));
+    } catch {
+      return null;
+    }
+  }
+
+  function pdfBook(words) {
+    return { label: "考纲高频词（PDF 原顺序）", descriptor: "大学英语四级 · PDF 原顺序", words };
+  }
+
   function createEmptyState() {
     return { known: {}, review: {}, today: { date: todayKey(), done: {} } };
   }
@@ -77,7 +116,8 @@
       return {
         known: saved.known && typeof saved.known === "object" ? saved.known : {},
         review: saved.review && typeof saved.review === "object" ? saved.review : {},
-        today
+        today,
+        ...(bookId === "pdf" ? { copiedFromCommon: saved.copiedFromCommon || {} } : {})
       };
     } catch {
       return createEmptyState();
@@ -142,13 +182,15 @@
   }
 
   function filteredWords() {
-    let list = view === "review"
-      ? words.filter(word => Boolean(state.review[word.id])).sort((left, right) =>
-        state.review[left.id].addedAt - state.review[right.id].addedAt || left.id - right.id)
-      : words;
-    if (view === "list" && filter === "unmarked") {
+    let list = words;
+    if (view === "review") {
+      list = words.filter(word => Boolean(state.review[word.id]));
+      if (currentBookId !== "pdf") {
+        list.sort((left, right) => state.review[left.id].addedAt - state.review[right.id].addedAt || left.id - right.id);
+      }
+    } else if (filter === "unmarked") {
       list = list.filter(word => !state.known[word.id] && !state.review[word.id]);
-    } else if (view === "list" && filter === "known") {
+    } else if (filter === "known") {
       list = list.filter(word => Boolean(state.known[word.id]));
     }
     const normalizedQuery = query.trim().toLocaleLowerCase("zh-CN");
@@ -285,6 +327,8 @@
     const reviewMode = view === "review";
     nodes.bookSelect.value = currentBookId;
     nodes.bookSize.textContent = words.length.toLocaleString("zh-CN") + " 词";
+    document.getElementById("default-book-source").hidden = currentBookId === "pdf";
+    document.getElementById("pdf-book-source").hidden = currentBookId !== "pdf";
     nodes.breadcrumb.textContent = "我的词库 / " + book.label;
     nodes.title.textContent = reviewMode ? "待复习" : book.label;
     nodes.description.textContent = reviewMode
@@ -302,6 +346,7 @@
   function markWord(id, action) {
     const key = String(id);
     const now = Date.now();
+    if (state.copiedFromCommon) delete state.copiedFromCommon[key];
     if (action === "known") {
       if (view === "list" && state.known[key]) {
         delete state.known[key];
@@ -402,8 +447,8 @@
     renderRows();
   });
 
-  nodes.bookSelect.addEventListener("change", () => {
-    currentBookId = nodes.bookSelect.value;
+  function selectBook(bookId) {
+    currentBookId = bookId;
     try {
       localStorage.setItem("cet4-word-study-selected-book-v1", currentBookId);
     } catch {
@@ -417,16 +462,23 @@
     page = 1;
     nodes.search.value = "";
     renderPage();
-  });
+  }
+
+  function renderBookOptions() {
+    nodes.bookSelect.replaceChildren(...Object.entries(books).map(([bookId, book]) =>
+      new Option(book.label + " · " + book.words.length + "词", bookId)));
+  }
+
+  nodes.bookSelect.addEventListener("change", () => selectBook(nodes.bookSelect.value));
 
   function exportProgress() {
-    const exported = Object.fromEntries(Object.entries({ full: "full", common: "common" }).map(([destination, bookId]) => {
+    const exported = Object.fromEntries(Object.keys(books).map(bookId => {
       const saved = bookId === currentBookId ? state : loadState(bookId);
       const spellings = new Map(books[bookId].words.map(entry => [String(entry.id), entry.word]));
       const byWord = marks => Object.fromEntries(Object.entries(marks)
         .filter(([id]) => spellings.has(id))
         .map(([id, value]) => [spellings.get(id), value]));
-      return [destination, {
+      return [bookId, {
         known: byWord(saved.known),
         review: byWord(saved.review),
         today: { date: saved.today.date, done: byWord(saved.today.done) }
@@ -446,6 +498,7 @@
   document.getElementById("export-progress").addEventListener("click", exportProgress);
 
   const importFile = document.getElementById("import-progress-file");
+  const pdfOrderFile = document.getElementById("import-pdf-order-file");
   const progressReport = document.getElementById("progress-report");
   const progressMessage = document.getElementById("progress-message");
   const unmatchedDetails = document.getElementById("progress-unmatched");
@@ -459,13 +512,71 @@
     unmatchedWords.textContent = unmatched.join("、");
   }
 
+  function commonProgressByPdfId(pdfWords) {
+    const source = loadState("common");
+    const ids = new Map(books.common.words.map(word => [normalizedWord(word.word), word.id]));
+    const copy = createEmptyState();
+    copy.copiedFromCommon = {};
+    for (const word of pdfWords) {
+      const oldId = ids.get(normalizedWord(word.word));
+      if (oldId === undefined) continue;
+      if (Object.hasOwn(source.known, oldId)) copy.known[word.id] = source.known[oldId];
+      if (Object.hasOwn(source.review, oldId)) copy.review[word.id] = source.review[oldId];
+      if (Object.hasOwn(copy.known, word.id) || Object.hasOwn(copy.review, word.id)) copy.copiedFromCommon[word.id] = true;
+      if (Object.hasOwn(source.today.done, oldId)) copy.today.done[word.id] = true;
+    }
+    return copy;
+  }
+
+  document.getElementById("import-pdf-order").addEventListener("click", () => pdfOrderFile.click());
+  pdfOrderFile.addEventListener("change", async () => {
+    const file = pdfOrderFile.files[0];
+    pdfOrderFile.value = "";
+    if (!file) return;
+    let pdfWords;
+    try {
+      if (file.size <= 2 * 1024 * 1024) pdfWords = parsePdfWords(JSON.parse(await file.text()));
+    } catch {
+      // Unreadable or non-JSON files use the same validation message.
+    }
+    if (!pdfWords) {
+      showProgressResult("无法导入，请选择包含 1 至 1367 号词条的 PDF 词序 JSON 文件。");
+      return;
+    }
+
+    const previousWords = loadPdfWords();
+    if (previousWords?.some((word, index) => normalizedWord(word.word) !== normalizedWord(pdfWords[index].word))) {
+      showProgressResult("这份文件的词序与当前 PDF 词书不同，已保留当前词书。");
+      return;
+    }
+
+    let seeded = false;
+    try {
+      if (!previousWords && localStorage.getItem(storageKey("pdf")) === null) {
+        localStorage.setItem(storageKey("pdf"), JSON.stringify(commonProgressByPdfId(pdfWords)));
+        seeded = true;
+      }
+      localStorage.setItem(pdfBookKey, JSON.stringify({ type: "cet4-pdf-order", version: 1, words: pdfWords }));
+    } catch {
+      if (seeded) localStorage.removeItem(storageKey("pdf"));
+      showProgressResult("当前浏览器无法保存 PDF 词书，请检查浏览器存储设置。");
+      return;
+    }
+    books.pdf = pdfBook(pdfWords);
+    renderBookOptions();
+    selectBook("pdf");
+    showProgressResult("已导入 1367 个单词，按 PDF 原顺序排列。");
+  });
+
   function validBackup(backup) {
     const isRecord = value => value && typeof value === "object" && !Array.isArray(value);
     const validMarks = (marks, check) => isRecord(marks) &&
       Object.entries(marks).every(([word, value]) => word.trim() && check(value));
     const timestamp = value => Number.isFinite(value) && value >= 0;
+    const bookIds = ["full", "common"];
+    if (backup?.books?.pdf !== undefined) bookIds.push("pdf");
     return backup?.type === "cet4-word-study-progress" && backup.version === 1 &&
-      ["full", "common"].every(bookId => {
+      bookIds.every(bookId => {
         const book = backup.books?.[bookId];
         return validMarks(book?.known, timestamp) &&
           validMarks(book.review, value => isRecord(value) && timestamp(value.addedAt) &&
@@ -476,22 +587,23 @@
   }
 
   function importProgress(backup) {
-    const normalize = word => word.trim().toLowerCase();
-    const entries = bookId => new Map(books[bookId].words.map(entry => [normalize(entry.word), entry.id]));
-    const byWord = { full: entries("full"), common: entries("common") };
-    const target = { full: loadState("full"), common: loadState("common") };
+    const bookIds = Object.keys(books);
+    const byWord = Object.fromEntries(bookIds.map(bookId => [bookId,
+      new Map(books[bookId].words.map(entry => [normalizedWord(entry.word), entry.id]))]));
+    const target = Object.fromEntries(bookIds.map(bookId => [bookId, loadState(bookId)]));
     const changed = new Set();
     const unmatched = new Map();
     let added = 0;
     let retained = 0;
 
-    for (const bookId of ["full", "common"]) {
+    for (const bookId of bookIds) {
       const source = backup.books[bookId];
+      if (!source) continue;
       const today = source.today.date === todayKey() ? source.today.done : {};
       const spellings = new Set([...Object.keys(source.known), ...Object.keys(source.review), ...Object.keys(today)]);
       for (const spelling of spellings) {
-        const word = normalize(spelling);
-        const destination = byWord[bookId].has(word) ? bookId : "full";
+        const word = normalizedWord(spelling);
+        const destination = bookId === "common" && !byWord.common.has(word) ? "full" : bookId;
         const id = byWord[destination].get(word);
         if (id === undefined) {
           unmatched.set(word, spelling);
@@ -500,9 +612,15 @@
         const saved = target[destination];
         const mark = Object.hasOwn(source.review, spelling) ? "review"
           : Object.hasOwn(source.known, spelling) ? "known" : null;
-        if (mark && (Object.hasOwn(saved.known, id) || Object.hasOwn(saved.review, id))) {
+        const copiedFromCommon = saved.copiedFromCommon?.[id];
+        if (mark && !copiedFromCommon && (Object.hasOwn(saved.known, id) || Object.hasOwn(saved.review, id))) {
           retained += 1;
         } else if (mark) {
+          if (copiedFromCommon) {
+            delete saved.known[id];
+            delete saved.review[id];
+            delete saved.copiedFromCommon[id];
+          }
           saved[mark][id] = source[mark][spelling];
           added += 1;
           changed.add(destination);
@@ -522,9 +640,10 @@
     renderPage();
     const missing = [...unmatched.values()];
     const result = "已导入 " + added + " 条标记，保留 " + retained + " 条已有标记。";
+    const pdfNotice = backup.books.pdf && !books.pdf ? " 请先导入 PDF 词序，再重新导入这份备份以恢复 PDF 进度。" : "";
     showProgressResult(result + (missing.length
       ? " 有 " + missing.length + " 个单词未匹配，请保留原备份。"
-      : ""), missing);
+      : "") + pdfNotice, missing);
   }
 
   document.getElementById("import-progress").addEventListener("click", () => importFile.click());
@@ -552,9 +671,6 @@
     }
   });
 
-  for (const option of nodes.bookSelect.options) {
-    const book = books[option.value];
-    option.textContent = book.label + " · " + book.words.length + "词";
-  }
+  renderBookOptions();
   renderPage();
 })();

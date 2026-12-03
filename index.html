@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f0ece5">
   <title>四级词汇自习室</title>
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=6">
   <script defer src="vocabulary.js"></script>
   <script defer src="common-words.js"></script>
   <script defer src="similar-words.js"></script>
   <script defer src="word-audio.js?v=3"></script>
-  <script defer src="app.js?v=4"></script>
+  <script defer src="app.js?v=6"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -60,6 +60,8 @@
             <button class="page-button" id="export-progress" type="button">导出进度</button>
             <button class="page-button" id="import-progress" type="button">导入进度</button>
             <input id="import-progress-file" type="file" accept=".json,application/json" hidden>
+            <button class="page-button" id="import-pdf-order" type="button">导入 PDF 词序</button>
+            <input id="import-pdf-order-file" type="file" accept=".json,application/json" hidden>
           </div>
         </div>
         <div class="progress-report" id="progress-report" hidden>
@@ -139,7 +141,8 @@
             </div>
           </footer>
         </section>
-        <p class="source-note">两本词表均使用 <a href="https://github.com/skywind3000/ECDICT/tree/39cfb9672c0906b63569e0453c2e6abfb9ab182a" target="_blank" rel="noreferrer">ECDICT</a>，按其当代语料词频排序。<a href="ECDICT-LICENSE.txt" target="_blank" rel="noreferrer">MIT 许可证</a></p>
+        <p class="source-note" id="default-book-source">两本内置词表均使用 <a href="https://github.com/skywind3000/ECDICT/tree/39cfb9672c0906b63569e0453c2e6abfb9ab182a" target="_blank" rel="noreferrer">ECDICT</a>，按其当代语料词频排序。<a href="ECDICT-LICENSE.txt" target="_blank" rel="noreferrer">MIT 许可证</a></p>
+        <p class="source-note" id="pdf-book-source" hidden>词表来自本机导入的 PDF 词序文件。</p>
       </div>
     </main>
   </div>
