@@ -39,6 +39,8 @@
     emptyDescription: document.getElementById("empty-description"),
     emptyAction: document.getElementById("empty-action"),
     footer: document.getElementById("table-footer"),
+    pageJump: document.getElementById("page-jump"),
+    pageJumpInput: document.getElementById("page-jump-input"),
     total: document.getElementById("total-count"),
     known: document.getElementById("known-count"),
     review: document.getElementById("review-count"),
@@ -254,6 +256,9 @@
     document.getElementById("page-number").textContent = page + " / " + pageCount;
     document.getElementById("previous-page").disabled = page <= 1;
     document.getElementById("next-page").disabled = page >= pageCount;
+    nodes.pageJumpInput.max = pageCount;
+    nodes.pageJump.reset();
+    nodes.pageJumpInput.removeAttribute("aria-invalid");
     if (!hasWords) renderEmptyState();
   }
 
@@ -372,6 +377,24 @@
       renderPage();
     }
   });
+
+  nodes.pageJump.addEventListener("submit", event => {
+    event.preventDefault();
+    const input = nodes.pageJumpInput;
+    const target = input.valueAsNumber;
+    const max = Number(input.max);
+    if (!/^\d+$/.test(input.value) || !Number.isInteger(target) || target < 1 || target > max) {
+      input.setAttribute("aria-invalid", "true");
+      input.focus();
+      showToast("请输入 1 至 " + max + " 的整数页码");
+      return;
+    }
+    page = target;
+    renderRows();
+    nodes.panelTitle.focus({ preventScroll: true });
+    nodes.panelTitle.scrollIntoView({ block: "start" });
+  });
+  nodes.pageJumpInput.addEventListener("input", () => nodes.pageJumpInput.removeAttribute("aria-invalid"));
 
   nodes.search.addEventListener("input", () => {
     query = nodes.search.value;
