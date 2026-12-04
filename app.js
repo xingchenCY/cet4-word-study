@@ -8,8 +8,8 @@
       words: window.CET4_WORDS || []
     },
     common: {
-      label: "四级常用词",
-      descriptor: "大学英语四级 · 常用词汇",
+      label: "四级常用词（ECDICT）",
+      descriptor: "大学英语四级 · ECDICT 常用词汇",
       words: window.CET4_COMMON_WORDS || []
     }
   };
@@ -280,25 +280,30 @@
 
   function renderRows() {
     const results = filteredWords();
-    const pageCount = Math.max(1, Math.ceil(results.length / pageSize));
+    const pdfPages = currentBookId === "pdf" && view === "list" && filter === "all" && !query.trim();
+    const rowsPerPage = pdfPages ? 32 : pageSize;
+    const firstPageSize = pdfPages ? 20 : rowsPerPage;
+    const pageCount = 1 + Math.max(0, Math.ceil((results.length - firstPageSize) / rowsPerPage));
     page = Math.min(page, pageCount);
-    const startIndex = (page - 1) * pageSize;
-    const shown = results.slice(startIndex, startIndex + pageSize);
+    const startIndex = page === 1 ? 0 : firstPageSize + (page - 2) * rowsPerPage;
+    const endIndex = Math.min(firstPageSize + (page - 1) * rowsPerPage, results.length);
+    const shown = results.slice(startIndex, endIndex);
     const hasWords = shown.length > 0;
     nodes.table.hidden = !hasWords;
     nodes.empty.hidden = hasWords;
     nodes.footer.hidden = !hasWords;
     nodes.rows.innerHTML = shown.map(renderWordRow).join("");
     nodes.resultSummary.textContent = results.length
-      ? results.length.toLocaleString("zh-CN") + " 个词 · " + (startIndex + 1) + "–" + Math.min(startIndex + pageSize, results.length)
+      ? results.length.toLocaleString("zh-CN") + " 个词 · " + (startIndex + 1) + "–" + endIndex
       : "0 个词";
     document.getElementById("range-label").textContent = results.length
-      ? "显示 " + (startIndex + 1) + "–" + Math.min(startIndex + pageSize, results.length) + " 个，共 " + results.length.toLocaleString("zh-CN") + " 个"
+      ? "显示 " + (startIndex + 1) + "–" + endIndex + " 个，共 " + results.length.toLocaleString("zh-CN") + " 个"
       : "共 0 个词";
-    document.getElementById("page-number").textContent = page + " / " + pageCount;
+    document.getElementById("page-number").textContent = (pdfPages ? "PDF " : "") + page + " / " + pageCount;
     document.getElementById("previous-page").disabled = page <= 1;
     document.getElementById("next-page").disabled = page >= pageCount;
     nodes.pageJumpInput.max = pageCount;
+    nodes.pageJumpInput.setAttribute("aria-label", pdfPages ? "跳转 PDF 页码" : "跳转页码");
     nodes.pageJump.reset();
     nodes.pageJumpInput.removeAttribute("aria-invalid");
     if (!hasWords) renderEmptyState();
