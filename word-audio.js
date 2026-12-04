@@ -40,7 +40,7 @@
       synth.cancel();
     }
 
-    player.src = "audio/w-" + encodeURIComponent(word.toLowerCase()) + ".mp3";
+    player.src = "audio/w-" + encodeURIComponent(word.toLowerCase()) + ".mp3?v=2";
     player.play().catch(() => {
       if (click === latestClick) playWithDeviceVoice(word, onError);
     });
