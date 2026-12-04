@@ -467,7 +467,7 @@
   });
   function focusWordList() {
     nodes.panelTitle.focus({ preventScroll: true });
-    nodes.panelTitle.scrollIntoView({ block: "start" });
+    nodes.panelTitle.closest(".panel-heading").scrollIntoView({ block: "start" });
   }
   nodes.pageJumpInput.addEventListener("input", () => nodes.pageJumpInput.removeAttribute("aria-invalid"));
 
