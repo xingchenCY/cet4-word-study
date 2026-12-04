@@ -15,14 +15,21 @@
   };
   const savedPdfWords = loadPdfWords();
   if (savedPdfWords) books.pdf = pdfBook(savedPdfWords);
+  const unimportedPdfBook = pdfBook([]);
+  const url = new URLSearchParams(window.location.search);
+  const openPdf = url.get("book") === "pdf";
+  const pageParam = url.get("page") || "";
+  const pdfLinkPage = /^\d+$/.test(pageParam) && Number.isSafeInteger(Number(pageParam))
+    ? Math.max(1, Number(pageParam))
+    : 1;
   const pageSize = 25;
-  let currentBookId = loadSelectedBook();
-  let words = books[currentBookId].words;
+  let currentBookId = openPdf ? "pdf" : loadSelectedBook();
+  let words = (books[currentBookId] ?? unimportedPdfBook).words;
   let state = loadState(currentBookId);
   let view = "list";
   let filter = "all";
   let query = "";
-  let page = 1;
+  let page = openPdf ? pdfLinkPage : 1;
   let toastTimer;
 
   const nodes = {
@@ -38,6 +45,7 @@
     filters: document.getElementById("filter-tabs"),
     rows: document.getElementById("word-rows"),
     table: document.getElementById("word-table"),
+    controls: document.getElementById("word-controls"),
     empty: document.getElementById("empty-state"),
     emptyTitle: document.getElementById("empty-title"),
     emptyDescription: document.getElementById("empty-description"),
@@ -100,7 +108,7 @@
   function loadSelectedBook() {
     try {
       const savedBookId = localStorage.getItem("cet4-word-study-selected-book-v1");
-      return Object.hasOwn(books, savedBookId) ? savedBookId : "full";
+      return savedBookId === "pdf" || Object.hasOwn(books, savedBookId) ? savedBookId : "full";
     } catch {
       return "full";
     }
@@ -293,6 +301,9 @@
     nodes.empty.hidden = hasWords;
     nodes.footer.hidden = !hasWords;
     nodes.rows.innerHTML = shown.map(renderWordRow).join("");
+    if (currentBookId === "pdf" && view === "list") {
+      nodes.panelKicker.textContent = unimportedPdfBook.descriptor + (pdfPages && hasWords ? " · 第 " + page + " 页" : "");
+    }
     nodes.resultSummary.textContent = results.length
       ? results.length.toLocaleString("zh-CN") + " 个词 · " + (startIndex + 1) + "–" + endIndex
       : "0 个词";
@@ -310,7 +321,12 @@
   }
 
   function renderEmptyState() {
-    if (!words.length) {
+    if (currentBookId === "pdf" && !books.pdf) {
+      nodes.emptyTitle.textContent = "请导入 1367 词 PDF 词书";
+      nodes.emptyDescription.textContent = "选择 1367词-PDF原顺序.json。每个浏览器首次使用时导入一次。";
+      nodes.emptyAction.textContent = "导入 PDF 词序";
+      nodes.emptyAction.hidden = false;
+    } else if (!words.length) {
       nodes.emptyTitle.textContent = "词库没有载入";
       nodes.emptyDescription.textContent = "请确认两本词书数据文件和 index.html 保存在同一文件夹。";
       nodes.emptyAction.hidden = true;
@@ -328,12 +344,14 @@
   }
 
   function renderPage() {
-    const book = books[currentBookId];
+    const book = books[currentBookId] ?? unimportedPdfBook;
+    const needsPdf = book === unimportedPdfBook;
     const reviewMode = view === "review";
     nodes.bookSelect.value = currentBookId;
-    nodes.bookSize.textContent = words.length.toLocaleString("zh-CN") + " 词";
+    nodes.bookSize.textContent = needsPdf ? "待导入" : words.length.toLocaleString("zh-CN") + " 词";
+    nodes.controls.hidden = needsPdf;
     document.getElementById("default-book-source").hidden = currentBookId === "pdf";
-    document.getElementById("pdf-book-source").hidden = currentBookId !== "pdf";
+    document.getElementById("pdf-book-source").hidden = currentBookId !== "pdf" || needsPdf;
     nodes.breadcrumb.textContent = "我的词库 / " + book.label;
     nodes.title.textContent = reviewMode ? "待复习" : book.label;
     nodes.description.textContent = reviewMode
@@ -419,6 +437,10 @@
       return;
     }
     if (event.target.closest("#empty-action")) {
+      if (currentBookId === "pdf" && !books.pdf) {
+        pdfOrderFile.click();
+        return;
+      }
       view = "list";
       filter = "all";
       query = "";
@@ -441,9 +463,12 @@
     }
     page = target;
     renderRows();
+    focusWordList();
+  });
+  function focusWordList() {
     nodes.panelTitle.focus({ preventScroll: true });
     nodes.panelTitle.scrollIntoView({ block: "start" });
-  });
+  }
   nodes.pageJumpInput.addEventListener("input", () => nodes.pageJumpInput.removeAttribute("aria-invalid"));
 
   nodes.search.addEventListener("input", () => {
@@ -452,19 +477,19 @@
     renderRows();
   });
 
-  function selectBook(bookId) {
+  function selectBook(bookId, targetPage = 1) {
     currentBookId = bookId;
     try {
       localStorage.setItem("cet4-word-study-selected-book-v1", currentBookId);
     } catch {
       showToast("当前浏览器无法保存词书选择");
     }
-    words = books[currentBookId].words;
+    words = (books[currentBookId] ?? unimportedPdfBook).words;
     state = loadState(currentBookId);
     view = "list";
     filter = "all";
     query = "";
-    page = 1;
+    page = targetPage;
     nodes.search.value = "";
     renderPage();
   }
@@ -472,6 +497,7 @@
   function renderBookOptions() {
     nodes.bookSelect.replaceChildren(...Object.entries(books).map(([bookId, book]) =>
       new Option(book.label + " · " + book.words.length + "词", bookId)));
+    if (!books.pdf) nodes.bookSelect.add(new Option(unimportedPdfBook.label + " · 待导入", "pdf"));
   }
 
   nodes.bookSelect.addEventListener("change", () => selectBook(nodes.bookSelect.value));
@@ -546,6 +572,7 @@
     }
     if (!pdfWords) {
       showProgressResult("无法导入，请选择包含 1 至 1367 号词条的 PDF 词序 JSON 文件。");
+      if (!books.pdf && currentBookId === "pdf") nodes.emptyDescription.textContent = progressMessage.textContent;
       return;
     }
 
@@ -565,12 +592,15 @@
     } catch {
       if (seeded) localStorage.removeItem(storageKey("pdf"));
       showProgressResult("当前浏览器无法保存 PDF 词书，请检查浏览器存储设置。");
+      if (!books.pdf && currentBookId === "pdf") nodes.emptyDescription.textContent = progressMessage.textContent;
       return;
     }
+    const followPdfLink = openPdf && currentBookId === "pdf" && !books.pdf;
     books.pdf = pdfBook(pdfWords);
     renderBookOptions();
-    selectBook("pdf");
+    selectBook("pdf", followPdfLink ? pdfLinkPage : 1);
     showProgressResult("已导入 1367 个单词，按 PDF 原顺序排列。");
+    if (followPdfLink) focusWordList();
   });
 
   function validBackup(backup) {
@@ -678,4 +708,5 @@
 
   renderBookOptions();
   renderPage();
+  if (openPdf) window.requestAnimationFrame(focusWordList);
 })();

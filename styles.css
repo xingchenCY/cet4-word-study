@@ -101,6 +101,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent-ring
 .section-kicker { margin: 0; color: var(--muted); font-size: 11px; }
 .result-summary { color: var(--muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .controls { min-height: 59px; display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 10px 22px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--toolbar-bg); }
+.controls[hidden] { display: none; }
 .filter-tabs { min-width: 0; display: flex; align-items: center; gap: 4px; }
 .filter-button { min-height: 34px; padding: 0 11px; border: 0; border-radius: 9px; color: var(--muted); background: transparent; font-size: 12px; cursor: pointer; white-space: nowrap; }
 .filter-button:hover { color: var(--ink); background: var(--filter-hover-bg); }

@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f0ece5">
   <title>四级词汇自习室</title>
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=7">
   <script defer src="vocabulary.js"></script>
   <script defer src="common-words.js"></script>
   <script defer src="similar-words.js"></script>
   <script defer src="word-audio.js?v=3"></script>
-  <script defer src="app.js?v=8"></script>
+  <script defer src="app.js?v=10"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -110,7 +110,7 @@
             <div><p class="section-kicker" id="panel-kicker">大学英语四级 · 核心词汇</p><h2 id="panel-title" tabindex="-1">词汇列表</h2></div>
             <div class="result-summary" id="result-summary"></div>
           </div>
-          <div class="controls">
+          <div class="controls" id="word-controls">
             <div class="filter-tabs" id="filter-tabs" aria-label="筛选词汇"></div>
             <label class="search-box">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"></circle><path d="m16 16 4 4"></path></svg>
@@ -125,7 +125,7 @@
           </div>
           <div class="empty-state" id="empty-state" hidden>
             <div class="empty-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.5 4.5h11v16l-5.5-3.4-5.5 3.4z"></path><path d="M9.5 8h5"></path></svg></div>
-            <h3 id="empty-title"></h3><p id="empty-description"></p>
+            <h3 id="empty-title"></h3><p id="empty-description" aria-live="polite"></p>
             <button class="empty-cta" id="empty-action" type="button" hidden>返回词汇列表</button>
           </div>
           <footer class="table-footer" id="table-footer">
