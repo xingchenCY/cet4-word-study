@@ -17,7 +17,9 @@
   if (savedPdfWords) books.pdf = pdfBook(savedPdfWords);
   const unimportedPdfBook = pdfBook([]);
   const url = new URLSearchParams(window.location.search);
-  const openPdf = url.get("book") === "pdf";
+  const pdfAccess = new URLSearchParams(window.location.hash.slice(1)).get("pdf");
+  const personalPdf = pdfAccess !== null;
+  const openPdf = personalPdf || url.get("book") === "pdf";
   const pageParam = url.get("page") || "";
   const pdfLinkPage = /^\d+$/.test(pageParam) && Number.isSafeInteger(Number(pageParam))
     ? Math.max(1, Number(pageParam))
@@ -31,6 +33,7 @@
   let query = "";
   let page = openPdf ? pdfLinkPage : 1;
   let toastTimer;
+  let personalPdfFailed = false;
 
   const nodes = {
     title: document.getElementById("page-title"),
@@ -321,7 +324,11 @@
   }
 
   function renderEmptyState() {
-    if (currentBookId === "pdf" && !books.pdf) {
+    if (currentBookId === "pdf" && !books.pdf && personalPdf) {
+      nodes.emptyTitle.textContent = personalPdfFailed ? "个人词书加载失败" : "正在打开 1367 词词书";
+      nodes.emptyDescription.textContent = personalPdfFailed ? "请重新打开完整的个人词书链接。" : "";
+      nodes.emptyAction.hidden = true;
+    } else if (currentBookId === "pdf" && !books.pdf) {
       nodes.emptyTitle.textContent = "请导入 1367 词 PDF 词书";
       nodes.emptyDescription.textContent = "选择 1367词-PDF原顺序.json。每个浏览器首次使用时导入一次。";
       nodes.emptyAction.textContent = "导入 PDF 词序";
@@ -348,7 +355,7 @@
     const needsPdf = book === unimportedPdfBook;
     const reviewMode = view === "review";
     nodes.bookSelect.value = currentBookId;
-    nodes.bookSize.textContent = needsPdf ? "待导入" : words.length.toLocaleString("zh-CN") + " 词";
+    nodes.bookSize.textContent = needsPdf ? (personalPdf ? "" : "待导入") : words.length.toLocaleString("zh-CN") + " 词";
     nodes.controls.hidden = needsPdf;
     document.getElementById("default-book-source").hidden = currentBookId === "pdf";
     document.getElementById("pdf-book-source").hidden = currentBookId !== "pdf" || needsPdf;
@@ -497,7 +504,7 @@
   function renderBookOptions() {
     nodes.bookSelect.replaceChildren(...Object.entries(books).map(([bookId, book]) =>
       new Option(book.label + " · " + book.words.length + "词", bookId)));
-    if (!books.pdf) nodes.bookSelect.add(new Option(unimportedPdfBook.label + " · 待导入", "pdf"));
+    if (!books.pdf) nodes.bookSelect.add(new Option(unimportedPdfBook.label + (personalPdf ? "" : " · 待导入"), "pdf"));
   }
 
   nodes.bookSelect.addEventListener("change", () => selectBook(nodes.bookSelect.value));
@@ -559,6 +566,54 @@
     return copy;
   }
 
+  function storePdfWords(pdfWords, previousWords) {
+    let seeded = false;
+    try {
+      if (!previousWords && localStorage.getItem(storageKey("pdf")) === null) {
+        localStorage.setItem(storageKey("pdf"), JSON.stringify(commonProgressByPdfId(pdfWords)));
+        seeded = true;
+      }
+      localStorage.setItem(pdfBookKey, JSON.stringify({ type: "cet4-pdf-order", version: 1, words: pdfWords }));
+      return true;
+    } catch {
+      if (seeded) localStorage.removeItem(storageKey("pdf"));
+      return false;
+    }
+  }
+
+  async function openPersonalPdf() {
+    let pdfWords;
+    try {
+      if (!/^[A-Za-z0-9_-]{43}$/.test(pdfAccess)) throw new Error("Invalid access key");
+      const keyBytes = Uint8Array.from(atob(pdfAccess.replace(/-/g, "+").replace(/_/g, "/")),
+        character => character.charCodeAt(0));
+      const key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
+      const response = await fetch("personal-pdf.enc");
+      if (!response.ok) throw new Error("Vocabulary download failed");
+      const payload = new Uint8Array(await response.arrayBuffer());
+      const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: payload.subarray(0, 12) },
+        key, payload.subarray(12));
+      pdfWords = parsePdfWords(JSON.parse(new TextDecoder().decode(plaintext)));
+      if (!pdfWords) throw new Error("Invalid vocabulary data");
+    } catch {
+      personalPdfFailed = true;
+      if (currentBookId === "pdf") renderPage();
+      return;
+    }
+
+    const saved = storePdfWords(pdfWords, null);
+    books.pdf = pdfBook(pdfWords);
+    renderBookOptions();
+    if (currentBookId === "pdf") {
+      selectBook("pdf", pdfLinkPage);
+      focusWordList();
+    } else {
+      nodes.bookSelect.value = currentBookId;
+    }
+    if (!saved) showToast("词书已打开，当前浏览器无法本地保存");
+  }
+
+  document.getElementById("import-pdf-order").hidden = personalPdf;
   document.getElementById("import-pdf-order").addEventListener("click", () => pdfOrderFile.click());
   pdfOrderFile.addEventListener("change", async () => {
     const file = pdfOrderFile.files[0];
@@ -582,15 +637,7 @@
       return;
     }
 
-    let seeded = false;
-    try {
-      if (!previousWords && localStorage.getItem(storageKey("pdf")) === null) {
-        localStorage.setItem(storageKey("pdf"), JSON.stringify(commonProgressByPdfId(pdfWords)));
-        seeded = true;
-      }
-      localStorage.setItem(pdfBookKey, JSON.stringify({ type: "cet4-pdf-order", version: 1, words: pdfWords }));
-    } catch {
-      if (seeded) localStorage.removeItem(storageKey("pdf"));
+    if (!storePdfWords(pdfWords, previousWords)) {
       showProgressResult("当前浏览器无法保存 PDF 词书，请检查浏览器存储设置。");
       if (!books.pdf && currentBookId === "pdf") nodes.emptyDescription.textContent = progressMessage.textContent;
       return;
@@ -708,5 +755,9 @@
 
   renderBookOptions();
   renderPage();
-  if (openPdf) window.requestAnimationFrame(focusWordList);
+  if (personalPdf && !savedPdfWords) {
+    openPersonalPdf();
+  } else if (openPdf) {
+    window.requestAnimationFrame(focusWordList);
+  }
 })();
