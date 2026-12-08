@@ -4,13 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f0ece5">
+  <meta name="cet4-sync-endpoint" content="https://cet4-word-sync.it-ub--ages.workers.dev">
   <title>四级词汇自习室</title>
-  <link rel="stylesheet" href="styles.css?v=7">
+  <link rel="stylesheet" href="styles.css?v=8">
   <script defer src="vocabulary.js"></script>
   <script defer src="common-words.js"></script>
   <script defer src="similar-words.js"></script>
   <script defer src="word-audio.js?v=4"></script>
-  <script defer src="app.js?v=13"></script>
+  <script defer src="progress-sync.js?v=2"></script>
+  <script defer src="app.js?v=15"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -62,8 +64,24 @@
             <input id="import-progress-file" type="file" accept=".json,application/json" hidden>
             <button class="page-button" id="import-pdf-order" type="button">导入 PDF 词序</button>
             <input id="import-pdf-order-file" type="file" accept=".json,application/json" hidden>
+            <button class="page-button" id="open-sync" type="button" aria-expanded="false" aria-controls="sync-panel" hidden>云端同步</button>
           </div>
         </div>
+        <section class="sync-panel" id="sync-panel" aria-labelledby="open-sync" hidden>
+          <form class="sync-form" id="sync-form">
+            <label for="sync-code">配对码</label>
+            <input id="sync-code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="43">
+            <button class="page-button" type="submit">连接</button>
+            <button class="page-button" id="create-sync" type="button">生成新配对码</button>
+          </form>
+          <div class="sync-form" id="sync-connected" hidden>
+            <button class="page-button" id="copy-sync" type="button">复制配对码</button>
+            <button class="page-button" id="refresh-sync" type="button">立即同步</button>
+            <button class="page-button" id="disconnect-sync" type="button">断开此设备</button>
+          </div>
+          <input id="show-sync-code" aria-label="本设备的配对码" type="text" maxlength="43" readonly hidden>
+          <p id="sync-status" role="status"></p>
+        </section>
         <div class="progress-report" id="progress-report" hidden>
           <p id="progress-message" role="status"></p>
           <details id="progress-unmatched" hidden>

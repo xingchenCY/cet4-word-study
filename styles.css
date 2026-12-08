@@ -74,6 +74,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent-ring
 .mobile-nav { display: none; }
 .topline { min-height: 35px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 21px; }
 .progress-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.sync-panel { margin: -8px 0 20px; padding: 10px 0 14px; border-bottom: 1px solid var(--border); color: var(--ink-soft); font-size: 12px; }
+.sync-form:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sync-panel input { min-width: 0; width: min(240px, 100%); min-height: 33px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; color: var(--ink); background: var(--surface-raised); }
+#show-sync-code:not([hidden]) { display: block; margin-top: 8px; font-family: monospace; }
+#sync-status { margin: 8px 0 0; }
 .progress-report { margin: -10px 0 18px; color: var(--ink-soft); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .progress-report p { margin: 0; }
 .progress-report summary { cursor: pointer; }
@@ -247,7 +252,7 @@ tbody tr:hover { background: var(--row-hover-bg); }
   .page-button { min-width: 58px; min-height: 38px; padding: 0 7px; font-size: 10px; }
   .page-jump input { width: 48px; min-height: 44px; font-size: 16px; }
   .page-jump button { min-height: 44px; }
-  .progress-tools .page-button { min-height: 44px; }
+  .progress-tools .page-button, .sync-panel .page-button, .sync-panel input { min-height: 44px; }
   .source-note { margin: 13px 2px 0; }
   .toast { right: 14px; bottom: 14px; }
 }

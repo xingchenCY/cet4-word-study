@@ -1,0 +1,13 @@
+{
+  "name": "cet4-word-sync",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-03",
+  "workers_dev": true,
+  "vars": {
+    "ALLOWED_ORIGIN": "https://xingchency.github.io"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "PROGRESS", "class_name": "Progress" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Progress"] }]
+}

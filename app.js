@@ -25,6 +25,7 @@
     ? Math.max(1, Number(pageParam))
     : 1;
   const pageSize = 25;
+  let progressSync;
   let currentBookId = openPdf ? "pdf" : loadSelectedBook();
   let words = (books[currentBookId] ?? unimportedPdfBook).words;
   let state = loadState(currentBookId);
@@ -318,8 +319,7 @@
     document.getElementById("next-page").disabled = page >= pageCount;
     nodes.pageJumpInput.max = pageCount;
     nodes.pageJumpInput.setAttribute("aria-label", pdfPages ? "跳转 PDF 页码" : "跳转页码");
-    nodes.pageJump.reset();
-    nodes.pageJumpInput.removeAttribute("aria-invalid");
+    if (document.activeElement !== nodes.pageJumpInput) nodes.pageJump.reset();
     if (!hasWords) renderEmptyState();
   }
 
@@ -362,7 +362,7 @@
     nodes.breadcrumb.textContent = "我的词库 / " + book.label;
     nodes.title.textContent = reviewMode ? "待复习" : book.label;
     nodes.description.textContent = reviewMode
-      ? "这些词会保存在本机，记住后点“认识了”即可移出列表。"
+      ? "记住后点“认识了”即可移出列表。"
       : "附音标与中文释义，点击单词可听发音，点“不会”加入复习。";
     nodes.panelKicker.textContent = reviewMode ? "回顾已标记的词" : book.descriptor;
     nodes.panelTitle.textContent = reviewMode ? "待复习单词" : "词汇列表";
@@ -376,6 +376,8 @@
   function markWord(id, action) {
     const key = String(id);
     const now = Date.now();
+    if (progressSync?.code) state = loadState(currentBookId);
+    if (state.today.date !== todayKey()) state.today = { date: todayKey(), done: {} };
     if (state.copiedFromCommon) delete state.copiedFromCommon[key];
     if (action === "known") {
       if (view === "list" && state.known[key]) {
@@ -404,6 +406,10 @@
       }
     }
     saveState();
+    if (progressSync?.code) {
+      const word = words.find(entry => entry.id === Number(id));
+      if (word) progressSync.queue([entryForSync(currentBookId, word, state, now)]);
+    }
     renderPage();
   }
 
@@ -468,6 +474,8 @@
       showToast("请输入 1 至 " + max + " 的整数页码");
       return;
     }
+    input.value = "";
+    input.removeAttribute("aria-invalid");
     page = target;
     renderRows();
     focusWordList();
@@ -602,7 +610,7 @@
     }
 
     const saved = storePdfWords(pdfWords, null);
-    books.pdf = pdfBook(pdfWords);
+    activatePdfBook(pdfWords);
     renderBookOptions();
     if (currentBookId === "pdf") {
       selectBook("pdf", pdfLinkPage);
@@ -643,7 +651,7 @@
       return;
     }
     const followPdfLink = openPdf && currentBookId === "pdf" && !books.pdf;
-    books.pdf = pdfBook(pdfWords);
+    activatePdfBook(pdfWords);
     renderBookOptions();
     selectBook("pdf", followPdfLink ? pdfLinkPage : 1);
     showProgressResult("已导入 1367 个单词，按 PDF 原顺序排列。");
@@ -674,6 +682,7 @@
       new Map(books[bookId].words.map(entry => [normalizedWord(entry.word), entry.id]))]));
     const target = Object.fromEntries(bookIds.map(bookId => [bookId, loadState(bookId)]));
     const changed = new Set();
+    const importedMarks = [];
     const unmatched = new Map();
     let added = 0;
     let retained = 0;
@@ -706,6 +715,7 @@
           saved[mark][id] = source[mark][spelling];
           added += 1;
           changed.add(destination);
+          importedMarks.push({ destination, word });
         }
         if (Object.hasOwn(today, spelling) && !Object.hasOwn(saved.today.done, id)) {
           saved.today.done[id] = true;
@@ -716,6 +726,10 @@
 
     for (const bookId of changed) {
       localStorage.setItem(storageKey(bookId), JSON.stringify(target[bookId]));
+    }
+    if (progressSync?.code && importedMarks.length) {
+      progressSync.queue(importedMarks.map(({ destination, word }) =>
+        entryForSync(destination, syncWordIds[destination].get(word), target[destination])));
     }
     state = target[currentBookId];
     page = 1;
@@ -752,6 +766,156 @@
       showProgressResult("未能完成进度导入，请保留备份并重试。");
     }
   });
+
+  function entryForSync(book, word, saved, now = 0) {
+    const known = saved.known[word.id];
+    const review = saved.review[word.id];
+    return {
+      book,
+      word: normalizedWord(word.word),
+      mark: review ? "review" : known !== undefined ? "known" : "clear",
+      at: review ? review.lastReviewedAt : known ?? now,
+      ...(review ? { review } : {}),
+      doneDate: saved.today.done[word.id] ? saved.today.date : null
+    };
+  }
+
+  function snapshotForSync(onlyBook) {
+    const entries = [];
+    for (const bookId of onlyBook ? [onlyBook] : Object.keys(books)) {
+      const saved = loadState(bookId);
+      for (const word of books[bookId].words) {
+        if (Object.hasOwn(saved.known, word.id) || saved.review[word.id] || saved.today.done[word.id]) {
+          entries.push(entryForSync(bookId, word, saved));
+        }
+      }
+    }
+    return entries;
+  }
+
+  function applySyncEntries(entries) {
+    const updates = new Map();
+    for (const entry of entries) {
+      if (!Object.hasOwn(syncWordIds, entry.book)) continue;
+      const word = syncWordIds[entry.book].get(entry.word);
+      if (!word) continue;
+      if (!updates.has(entry.book)) updates.set(entry.book, loadState(entry.book));
+      const saved = updates.get(entry.book);
+      if (saved.copiedFromCommon?.[word.id]) {
+        const copied = entryForSync(entry.book, word, saved);
+        if (copied.mark !== entry.mark || copied.at !== entry.at) delete saved.copiedFromCommon[word.id];
+      }
+      delete saved.known[word.id];
+      delete saved.review[word.id];
+      if (entry.mark === "known") saved.known[word.id] = entry.at;
+      if (entry.mark === "review") saved.review[word.id] = entry.review;
+      if (entry.doneDate === saved.today.date) saved.today.done[word.id] = true;
+    }
+    for (const [bookId, saved] of updates) {
+      localStorage.setItem(storageKey(bookId), JSON.stringify(saved));
+    }
+    if (updates.has(currentBookId)) {
+      state = updates.get(currentBookId);
+      renderPage();
+    }
+  }
+
+  function indexSyncWords(words) {
+    return new Map(words.map(word => [normalizedWord(word.word), word]));
+  }
+
+  function activatePdfBook(pdfWords) {
+    books.pdf = pdfBook(pdfWords);
+    syncWordIds.pdf = indexSyncWords(pdfWords);
+    progressSync.refresh();
+  }
+
+  const syncWordIds = Object.fromEntries(Object.keys(books).map(id =>
+    [id, indexSyncWords(books[id].words)]));
+  const syncToggle = document.getElementById("open-sync");
+  const syncPanel = document.getElementById("sync-panel");
+  const syncForm = document.getElementById("sync-form");
+  const syncCodeInput = document.getElementById("sync-code");
+  const syncConnected = document.getElementById("sync-connected");
+  const syncVisibleCode = document.getElementById("show-sync-code");
+  const syncStatus = document.getElementById("sync-status");
+  const syncMessages = {
+    idle: "尚未连接", syncing: "正在同步…", synced: "已同步",
+    offline: "待同步，联网后重试", error: "暂时无法同步，标记已保存在本机"
+  };
+  syncStatus.textContent = syncMessages.idle;
+  progressSync = window.createProgressSync({
+    endpoint: document.querySelector('meta[name="cet4-sync-endpoint"]').content,
+    hasPdf: () => Boolean(books.pdf),
+    snapshot: snapshotForSync,
+    apply: applySyncEntries,
+    onStatus(status) {
+      if (progressSync) updateSyncControls();
+      syncStatus.textContent = syncMessages[status] || syncMessages.error;
+      if (status !== "idle") syncToggle.textContent = status === "synced" ? "云端同步 · 已同步" : "云端同步";
+    }
+  });
+
+  function updateSyncControls() {
+    syncToggle.hidden = !progressSync.enabled;
+    syncForm.hidden = Boolean(progressSync.code);
+    syncConnected.hidden = !progressSync.code;
+    if (!progressSync.code) {
+      hideSyncCode();
+      syncToggle.textContent = "云端同步";
+    }
+  }
+
+  function hideSyncCode() {
+    syncVisibleCode.hidden = true;
+    syncVisibleCode.value = "";
+  }
+
+  syncToggle.addEventListener("click", () => {
+    syncPanel.hidden = !syncPanel.hidden;
+    syncToggle.setAttribute("aria-expanded", String(!syncPanel.hidden));
+    if (syncPanel.hidden) hideSyncCode();
+  });
+  syncForm.addEventListener("submit", event => {
+    event.preventDefault();
+    if (progressSync.connect(syncCodeInput.value)) {
+      syncCodeInput.value = "";
+      updateSyncControls();
+    } else {
+      syncStatus.textContent = "无法连接，请确认配对码和浏览器存储设置。";
+    }
+  });
+  document.getElementById("create-sync").addEventListener("click", () => {
+    const code = progressSync.createCode();
+    if (!progressSync.connect(code)) {
+      syncStatus.textContent = "浏览器无法保存配对码。";
+      return;
+    }
+    updateSyncControls();
+    syncVisibleCode.value = code;
+    syncVisibleCode.hidden = false;
+  });
+  document.getElementById("copy-sync").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(progressSync.code);
+      showToast("已复制配对码");
+    } catch {
+      syncVisibleCode.value = progressSync.code;
+      syncVisibleCode.hidden = false;
+      syncVisibleCode.select();
+    }
+  });
+  document.getElementById("refresh-sync").addEventListener("click", () => progressSync.refresh());
+  document.getElementById("disconnect-sync").addEventListener("click", () => {
+    progressSync.disconnect();
+    updateSyncControls();
+  });
+  window.addEventListener("storage", event => {
+    if (!progressSync.code || event.key !== storageKey(currentBookId)) return;
+    state = loadState(currentBookId);
+    renderPage();
+  });
+  updateSyncControls();
 
   renderBookOptions();
   renderPage();
