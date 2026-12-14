@@ -41,7 +41,7 @@
     }
 
     const folder = variant ? "audio/variants/" : "audio/";
-    player.src = folder + "w-" + encodeURIComponent(word.toLowerCase()) + ".mp3?v=3";
+    player.src = folder + "w-" + encodeURIComponent(word.toLowerCase()) + ".mp3?v=4";
     player.play().catch(() => {
       if (click !== latestClick) return;
       if (variant) onError();
