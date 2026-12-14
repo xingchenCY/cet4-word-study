@@ -1,3 +1,13 @@
+US English pronunciations use CMUdict and Kokoro-82M v1.0.
+The site converts dictionary phonemes to IPA and synthesizes the same
+phonemes with Kokoro's af_heart voice. See CMUDICT-LICENSE.txt and
+KOKORO-LICENSE.txt.
+
+CMU Pronouncing Dictionary: https://github.com/cmusphinx/cmudict
+Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
+
+Audio in earlier releases:
+
 US English pronunciations synthesized using the CMU Flite "slt" voice
 by Alan W Black through the FFmpeg flite filter.
 

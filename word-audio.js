@@ -33,16 +33,19 @@
     synth.speak(utterance);
   }
 
-  function play(word, onError) {
+  function play(word, onError, variant) {
     const click = ++latestClick;
     if (speaking) {
       speaking = null;
       synth.cancel();
     }
 
-    player.src = "audio/w-" + encodeURIComponent(word.toLowerCase()) + ".mp3?v=2";
+    const folder = variant ? "audio/variants/" : "audio/";
+    player.src = folder + "w-" + encodeURIComponent(word.toLowerCase()) + ".mp3?v=3";
     player.play().catch(() => {
-      if (click === latestClick) playWithDeviceVoice(word, onError);
+      if (click !== latestClick) return;
+      if (variant) onError();
+      else playWithDeviceVoice(word, onError);
     });
   }
 

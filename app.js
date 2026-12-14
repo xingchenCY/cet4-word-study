@@ -207,7 +207,8 @@
     }
     const normalizedQuery = query.trim().toLocaleLowerCase("zh-CN");
     if (!normalizedQuery) return list;
-    return list.filter(word => (word.word + " " + word.ipa + " " + word.meaning).toLocaleLowerCase("zh-CN").includes(normalizedQuery));
+    return list.filter(word => (word.word + " " + pronunciationsFor(word).map(([ipa]) => formatIpa(ipa)).join(" ") +
+      " " + word.meaning).toLocaleLowerCase("zh-CN").includes(normalizedQuery));
   }
 
   function renderFilters() {
@@ -235,6 +236,29 @@
       '<svg class="speaker-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l4 3V7l-4 3z"></path><path d="M15 9.5a4 4 0 0 1 0 5M17.5 7a7.5 7.5 0 0 1 0 10"></path></svg></button>';
   }
 
+  function pronunciationsFor(entry) {
+    const pronunciations = window.CET4_PRONUNCIATIONS?.[entry.word.toLowerCase()];
+    if (Array.isArray(pronunciations)) return pronunciations;
+    return entry.ipa ? [[entry.ipa]] : [];
+  }
+
+  function formatIpa(ipa) {
+    return ipa.startsWith("/") ? ipa : "/" + ipa + "/";
+  }
+
+  function renderPronunciations(entry) {
+    const rows = pronunciationsFor(entry);
+    if (!rows.length) return "";
+    const rendered = rows.map(([ipa, label], index) => {
+      const phonetic = escapeHtml(formatIpa(ipa));
+      if (!label) return phonetic;
+      return '<button class="pronunciation-option" type="button" data-action="speak" data-word="' +
+        escapeHtml(entry.word) + '" data-variant="' + index + '" aria-label="朗读 ' + escapeHtml(entry.word) +
+        '（' + escapeHtml(label) + '）">' + phonetic + ' <span>' + escapeHtml(label) + '</span></button>';
+    });
+    return '<div class="word-ipa">' + rendered.join("") + '</div>';
+  }
+
   function renderWordRow(word) {
     const key = String(word.id);
     const known = Boolean(state.known[key]);
@@ -248,7 +272,7 @@
       '<td class="word-order">' + String(word.id).padStart(2, "0") + '</td>' +
       '<td class="word-name">' + renderSpeakButton(word.word,
         '<span class="word-title">' + escapeHtml(word.word) + '</span>', "") +
-        '<div class="word-ipa">' + escapeHtml(word.ipa || "暂缺音标") + '</div>' +
+        renderPronunciations(word) +
       '</td>' +
       '<td class="word-meaning">' + escapeHtml(word.meaning || "暂无释义") +
         '<details class="similar-words" data-word="' + escapeHtml(word.word) + '">' +
@@ -285,7 +309,7 @@
     const candidates = window.similarWords.find(word);
     content.innerHTML = candidates.length ? '<ul>' + candidates.map(candidate => {
       const label = '<span class="similar-spelling" lang="en">' + highlightSpelling(word, candidate.word) + '</span>';
-      return '<li>' + renderSpeakButton(candidate.word, label, "similar-speak") +
+      return '<li>' + renderSpeakButton(candidate.word, label, "similar-speak") + renderPronunciations(candidate) +
         '<div>' + escapeHtml(candidate.meaning) + '</div></li>';
     }).join("") + '</ul>' : '<p>暂未找到拼写足够接近的词。</p>';
   }, true);
@@ -363,7 +387,7 @@
     nodes.title.textContent = reviewMode ? "待复习" : book.label;
     nodes.description.textContent = reviewMode
       ? "记住后点“认识了”即可移出列表。"
-      : "附音标与中文释义，点击单词可听发音，点“不会”加入复习。";
+      : "附美式音标与中文释义，点击单词可听发音，点“不会”加入复习。";
     nodes.panelKicker.textContent = reviewMode ? "回顾已标记的词" : book.descriptor;
     nodes.panelTitle.textContent = reviewMode ? "待复习单词" : "词汇列表";
     nodes.search.setAttribute("aria-label", reviewMode ? "搜索待复习单词" : "搜索词汇");
@@ -433,7 +457,7 @@
     if (actionButton) {
       if (actionButton.dataset.action === "speak") {
         window.wordAudio.play(actionButton.dataset.word,
-          () => showToast("当前设备无法朗读这个单词"));
+          () => showToast("发音加载失败，请稍后重试"), Number(actionButton.dataset.variant || 0));
       } else {
         markWord(actionButton.dataset.id, actionButton.dataset.action);
       }
