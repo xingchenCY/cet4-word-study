@@ -10,9 +10,8 @@
 
   if (synth) synth.getVoices();
 
-  function preload(word, variant) {
-    const folder = variant ? "audio/variants/" : "audio/";
-    const url = folder + "w-" + encodeURIComponent(word.toLowerCase()) + ".mp3?v=4";
+  function preload(word) {
+    const url = "audio/w-" + encodeURIComponent(word.toLowerCase()) + ".mp3?v=5";
     if (preloaded.has(url) || typeof fetch !== "function") return;
     preloaded.add(url);
     fetch(url, { cache: "force-cache" }).then(response => {
@@ -45,19 +44,17 @@
     synth.speak(utterance);
   }
 
-  function play(word, onError, variant) {
+  function play(word, onError) {
     const click = ++latestClick;
     if (speaking) {
       speaking = null;
       synth.cancel();
     }
 
-    const folder = variant ? "audio/variants/" : "audio/";
-    player.src = folder + "w-" + encodeURIComponent(word.toLowerCase()) + ".mp3?v=4";
+    player.src = "audio/w-" + encodeURIComponent(word.toLowerCase()) + ".mp3?v=5";
     player.play().catch(() => {
       if (click !== latestClick) return;
-      if (variant) onError();
-      else playWithDeviceVoice(word, onError);
+      playWithDeviceVoice(word, onError);
     });
   }
 

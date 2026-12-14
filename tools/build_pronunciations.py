@@ -86,17 +86,13 @@ def main():
     pronunciations = {}
     clips = []
     audio = ROOT / "audio"
-    variants = audio / "variants"
-    variants.mkdir(exist_ok=True)
     for clip in sorted(audio.glob("w-*.mp3")):
         word = clip.stem[2:]
         if not re.fullmatch(r"[a-z0-9][a-z0-9.-]*", word):
             raise ValueError(f"Unexpected spelling {word!r}")
         rows = build_row(word)
-        pronunciations[word] = [[row["ipa"], row["label"]] if "label" in row else [row["ipa"]] for row in rows]
-        for index, row in enumerate(rows):
-            output = variants / clip.name if index else clip
-            clips.append((output, row["phonemes"]))
+        pronunciations[word] = [[rows[0]["ipa"]]]
+        clips.append((clip, rows[0]["phonemes"]))
     print(f"Generating {len(clips)} clips for {len(pronunciations)} spellings", flush=True)
     with ProcessPoolExecutor(max_workers=args.jobs, initializer=load_model,
                              initargs=(args.model, args.config, args.voices)) as executor:
