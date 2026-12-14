@@ -1,6 +1,7 @@
 (() => {
   const pronunciationRate = 0.8;
   const player = new Audio();
+  const preloaded = new Set();
   player.defaultPlaybackRate = pronunciationRate;
   player.playbackRate = pronunciationRate;
   const synth = window.speechSynthesis;
@@ -8,6 +9,17 @@
   let latestClick = 0;
 
   if (synth) synth.getVoices();
+
+  function preload(word, variant) {
+    const folder = variant ? "audio/variants/" : "audio/";
+    const url = folder + "w-" + encodeURIComponent(word.toLowerCase()) + ".mp3?v=4";
+    if (preloaded.has(url) || typeof fetch !== "function") return;
+    preloaded.add(url);
+    fetch(url, { cache: "force-cache" }).then(response => {
+      if (!response.ok) throw new Error("Audio unavailable");
+      return response.arrayBuffer();
+    }).catch(() => preloaded.delete(url));
+  }
 
   function playWithDeviceVoice(word, onError) {
     if (!synth || !window.SpeechSynthesisUtterance) {
@@ -49,5 +61,5 @@
     });
   }
 
-  window.wordAudio = { play };
+  window.wordAudio = { play, preload };
 })();

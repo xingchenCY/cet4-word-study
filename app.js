@@ -307,6 +307,12 @@
 
     const word = details.dataset.word;
     const candidates = window.similarWords.find(word);
+    for (const candidate of candidates) {
+      window.wordAudio.preload(candidate.word);
+      pronunciationsFor(candidate).forEach((_, index) => {
+        if (index) window.wordAudio.preload(candidate.word, index);
+      });
+    }
     content.innerHTML = candidates.length ? '<ul>' + candidates.map(candidate => {
       const label = '<span class="similar-spelling" lang="en">' + highlightSpelling(word, candidate.word) + '</span>';
       return '<li>' + renderSpeakButton(candidate.word, label, "similar-speak") + renderPronunciations(candidate) +
@@ -325,6 +331,12 @@
     const endIndex = Math.min(firstPageSize + (page - 1) * rowsPerPage, results.length);
     const shown = results.slice(startIndex, endIndex);
     const hasWords = shown.length > 0;
+    for (const word of shown) {
+      window.wordAudio.preload(word.word);
+      pronunciationsFor(word).forEach((_, index) => {
+        if (index) window.wordAudio.preload(word.word, index);
+      });
+    }
     nodes.table.hidden = !hasWords;
     nodes.empty.hidden = hasWords;
     nodes.footer.hidden = !hasWords;
