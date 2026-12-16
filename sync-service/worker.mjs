@@ -1,11 +1,11 @@
-const maxEntries = 6583;
+const maxEntries = 20000;
 const maxChanges = 512;
 const maxBytes = 2 * 1024 * 1024;
 const requestTooLarge = Symbol("request too large");
 const progressLimit = Symbol("progress limit");
 const defaultOrigin = "https://xingchency.github.io";
 const codePattern = /^Bearer ([a-z0-9_-]{43})$/i;
-const wordPattern = /^[a-z0-9][a-z0-9.-]{0,63}$/;
+const wordPattern = /^[a-z0-9][a-z0-9 .'-]{0,63}$/i;
 const operationPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const datePattern = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 
@@ -25,7 +25,7 @@ function validTime(value) {
 }
 
 function normalizeEntry(entry) {
-  if (!entry || !["full", "common", "pdf"].includes(entry.book) ||
+  if (!entry || !["full", "common", "pdf", "graduate", "lianlian"].includes(entry.book) ||
       typeof entry.word !== "string" || !wordPattern.test(entry.word) ||
       !["known", "review", "clear"].includes(entry.mark) ||
       !validTime(entry.at) || !validDate(entry.doneDate)) return null;

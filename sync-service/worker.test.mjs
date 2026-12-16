@@ -82,7 +82,9 @@ test("routes, CORS, authentication and bounded validation", async t => {
   assert.equal((await sync(env, code(), {}, { Origin: "https://elsewhere.test" })).status, 403);
   assert.equal((await sync(env, "short")).status, 401);
   assert.equal((await sync(env, code(), { since: -1 })).status, 400);
-  assert.equal((await sync(env, code(), { seed: [word("invalid word")] })).status, 400);
+  assert.equal((await sync(env, code(), { seed: [word("invalid/word")] })).status, 400);
+  assert.equal((await sync(env, code(), { seed: [word("according to")] })).status, 200);
+  assert.equal((await sync(env, code(), { seed: [word("hello", "known", { book: "unknown" })] })).status, 400);
   assert.equal((await sync(env, code(), { seed: [word("state", "known", { doneDate: "2026-11-31" })] })).status, 400);
   assert.equal((await sync(env, code(), { excess: "x".repeat(2 * 1024 * 1024) })).status, 413);
   const devOrigin = "http://localhost:4173";
@@ -136,25 +138,33 @@ test("merges PDF progress from devices without overwriting cloud marks", async t
   assert.deepEqual(await laterDevice.json(), { revision: 3, entries: [clear] });
 });
 
-test("supports a seed for all three books and rolls back oversized profile changes", async t => {
+test("supports all five books and rolls back oversized profile changes", async t => {
   const env = environment(t);
   const key = code();
-  const seed = Array.from({ length: 6583 }, (_, index) => word("word" + index, "known", {
-    book: index < 3849 ? "full" : index < 5216 ? "common" : "pdf"
+  const seed = Array.from({ length: 20000 }, (_, index) => word("word" + index, "known", {
+    book: index < 3849 ? "full" : index < 5216 ? "common" : index < 6583 ? "pdf"
+      : index < 11823 ? "graduate" : "lianlian"
   }));
-  const initial = await sync(env, key, { seed });
-  assert.equal(initial.status, 200);
-  const saved = await initial.json();
-  assert.equal(saved.revision, 6583);
-  assert.equal(saved.entries.length, 6583);
+  let saved;
+  for (let offset = 0; offset < seed.length; offset += 5000) {
+    const response = await sync(env, key, { seed: seed.slice(offset, offset + 5000) });
+    assert.equal(response.status, 200);
+    saved = await response.json();
+  }
+  assert.equal(saved.revision, 20000);
+  assert.equal(saved.entries.length, 20000);
 
   const change = operation(word("word0", "clear"));
-  const rejected = await sync(env, key, { since: saved.revision, changes: [change, operation(word("extra"))] });
+  const rejected = await sync(env, key, {
+    since: saved.revision,
+    seed: [word("overflow", "known", { book: "graduate" })],
+    changes: [change, operation(word("extra"))]
+  });
   assert.equal(rejected.status, 400);
   assert.deepEqual(await (await sync(env, key, { since: saved.revision })).json(), {
-    revision: 6583, entries: []
+    revision: 20000, entries: []
   });
   assert.deepEqual(await (await sync(env, key, { since: saved.revision, changes: [change] })).json(), {
-    revision: 6584, entries: [word("word0", "clear")]
+    revision: 20001, entries: [word("word0", "clear")]
   });
 });

@@ -4,7 +4,7 @@
   const interval = 12_000;
   const batchSize = 128;
 
-  window.createProgressSync = ({ endpoint, snapshot, apply, onStatus, hasPdf = () => false }) => {
+  window.createProgressSync = ({ endpoint, snapshot, apply, onStatus, bookIds = () => [] }) => {
     let syncUrl;
     try {
       syncUrl = new URL("/v1/sync", endpoint);
@@ -40,6 +40,13 @@
         left.change.opId.localeCompare(right.change.opId));
     }
 
+    function seededBookIds(settings) {
+      if (Array.isArray(settings.seededBooks)) return new Set(settings.seededBooks);
+      const seeded = new Set(settings.seeded ? ["full", "common"] : []);
+      if (settings.pdfSeeded) seeded.add("pdf");
+      return seeded;
+    }
+
     function schedule(delay = interval) {
       clearTimeout(timer);
       if (session && !document.hidden) timer = setTimeout(refresh, delay);
@@ -62,10 +69,10 @@
         return false;
       }
       const batch = pendingEntries(active.code).slice(0, batchSize);
-      const seedPdf = hasPdf() && !settings.pdfSeeded;
-      // The browser may have skipped PDF records before the vocabulary was loaded.
-      const since = seedPdf ? 0 : active.revision;
-      if (!active.loaded || seedPdf || batch.length) onStatus("syncing");
+      const seeded = seededBookIds(settings);
+      const bookToSeed = bookIds().find(book => !seeded.has(book));
+      const since = bookToSeed ? 0 : active.revision;
+      if (!active.loaded || bookToSeed || batch.length) onStatus("syncing");
       const controller = new AbortController();
       active.controller = controller;
       const timeout = setTimeout(() => controller.abort(), 15_000);
@@ -78,7 +85,7 @@
           },
           body: JSON.stringify({
             since,
-            seed: !settings.seeded ? snapshot() : seedPdf ? snapshot("pdf") : [],
+            seed: bookToSeed ? snapshot(bookToSeed) : [],
             changes: batch.map(item => item.change)
           }),
           cache: "no-store",
@@ -100,16 +107,19 @@
         if (updates.length) apply(updates);
         const prefix = outboxPrefix(active.code);
         for (const { change } of batch) localStorage.removeItem(prefix + change.opId);
-        if (!settings.seeded || seedPdf) {
+        if (bookToSeed) seeded.add(bookToSeed);
+        const remainingBooks = bookIds().filter(book => !seeded.has(book));
+        if (bookToSeed || !Array.isArray(settings.seededBooks)) {
           localStorage.setItem(connectionKey, JSON.stringify({
             code: active.code,
-            seeded: true,
-            pdfSeeded: Boolean(settings.pdfSeeded || seedPdf)
+            seeded: remainingBooks.length === 0,
+            seededBooks: [...seeded],
+            pdfSeeded: seeded.has("pdf")
           }));
         }
         active.revision = revision;
         active.loaded = true;
-        const more = remaining.length > 0 || (hasPdf() && !settings.pdfSeeded && !seedPdf);
+        const more = remaining.length > 0 || remainingBooks.length > 0;
         onStatus(more ? "syncing" : "synced");
         return more;
       } finally {

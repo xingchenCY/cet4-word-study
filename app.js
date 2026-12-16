@@ -11,6 +11,16 @@
       label: "四级常用词（ECDICT）",
       descriptor: "大学英语四级 · ECDICT 常用词汇",
       words: window.CET4_COMMON_WORDS || []
+    },
+    graduate: {
+      label: "考研英语大纲词汇",
+      descriptor: "考研英语 · 大纲词汇",
+      words: window.GRADUATE_WORDS || []
+    },
+    lianlian: {
+      label: "恋恋有词 · 真题词汇",
+      descriptor: "考研英语 · 恋恋有词分层词汇",
+      words: window.LIANLIAN_WORDS || []
     }
   };
   const savedPdfWords = loadPdfWords();
@@ -354,7 +364,7 @@
       nodes.emptyAction.hidden = false;
     } else if (!words.length) {
       nodes.emptyTitle.textContent = "词库没有载入";
-      nodes.emptyDescription.textContent = "请确认两本词书数据文件和 index.html 保存在同一文件夹。";
+      nodes.emptyDescription.textContent = "请确认词书数据文件和 index.html 保存在同一文件夹。";
       nodes.emptyAction.hidden = true;
     } else if (view === "review" && !query.trim()) {
       nodes.emptyTitle.textContent = "待复习列表还是空的";
@@ -682,17 +692,16 @@
     const validMarks = (marks, check) => isRecord(marks) &&
       Object.entries(marks).every(([word, value]) => word.trim() && check(value));
     const timestamp = value => Number.isFinite(value) && value >= 0;
-    const bookIds = ["full", "common"];
-    if (backup?.books?.pdf !== undefined) bookIds.push("pdf");
+    const validBook = book => validMarks(book?.known, timestamp) &&
+      validMarks(book?.review, value => isRecord(value) && timestamp(value.addedAt) &&
+        timestamp(value.lastReviewedAt) && Number.isInteger(value.attempts) && value.attempts > 0) &&
+      typeof book?.today?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(book.today.date) &&
+      validMarks(book.today.done, value => value === true);
+    const allowedBookIds = new Set([...Object.keys(books), "pdf"]);
+    const bookIds = Object.keys(backup?.books || {});
     return backup?.type === "cet4-word-study-progress" && backup.version === 1 &&
-      bookIds.every(bookId => {
-        const book = backup.books?.[bookId];
-        return validMarks(book?.known, timestamp) &&
-          validMarks(book.review, value => isRecord(value) && timestamp(value.addedAt) &&
-            timestamp(value.lastReviewedAt) && Number.isInteger(value.attempts) && value.attempts > 0) &&
-          typeof book.today?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(book.today.date) &&
-          validMarks(book.today.done, value => value === true);
-      });
+      isRecord(backup.books) && ["full", "common"].every(bookId => bookIds.includes(bookId)) &&
+      bookIds.every(bookId => allowedBookIds.has(bookId) && validBook(backup.books[bookId]));
   }
 
   function importProgress(backup) {
@@ -865,7 +874,7 @@
   syncStatus.textContent = syncMessages.idle;
   progressSync = window.createProgressSync({
     endpoint: document.querySelector('meta[name="cet4-sync-endpoint"]').content,
-    hasPdf: () => Boolean(books.pdf),
+    bookIds: () => Object.keys(books),
     snapshot: snapshotForSync,
     apply: applySyncEntries,
     onStatus(status) {

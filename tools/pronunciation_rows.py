@@ -37,8 +37,14 @@ ONSETS = {(phone,) for phone in CONSONANTS} | {
 # spellings. Only use aliases whose pronunciation is the same.
 ALIASES = {
     "analyse": "analyze", "dishonour": "dishonor", "favourable": "favorable",
-    "flavour": "flavor", "gramme": "gram", "reflexion": "reflection",
-    "reservior": "reservoir", "vapour": "vapor", "waggon": "wagon",
+    "emphasise": "emphasize", "favourably": "favorably", "favouritism": "favoritism",
+    "finalise": "finalize", "flavour": "flavor", "fulfilment": "fulfillment",
+    "globalise": "globalize",
+    "gramme": "gram", "minimise": "minimize", "penalise": "penalize",
+    "professionalisation": "professionalization", "professionalise": "professionalize",
+    "reflexion": "reflection", "scrutinise": "scrutinize", "specialised": "specialized",
+    "subsidise": "subsidize", "unfavourable": "unfavorable", "reservior": "reservoir",
+    "vapour": "vapor", "waggon": "wagon",
 }
 CITATION_FORMS = {
     "a": "EY1",
@@ -125,6 +131,25 @@ PREFERRED_PRONUNCIATIONS = {
     "transport": "T R AE1 N S P AO0 R T",
     "update": "AH1 P D EY0 T",
     "wound": "W UW1 N D",
+    "banqueting": "B AE1 NG K W AH0 T IH0 NG",
+    "commonplaceness": "K AA1 M AH0 N P L EY2 S N AH0 S",
+    "costless": "K AO1 S T L AH0 S",
+    "digitalized": "D IH1 JH IH0 T AH0 L AY2 Z D",
+    "goallessness": "G OW1 L L AH0 S N AH0 S",
+    "innovativeness": "IH1 N AH0 V EY2 T IH0 V N AH0 S",
+    "innovational": "IH2 N AH0 V EY1 SH AH0 N AH0 L",
+    "instrumentally": "IH2 N S T R AH0 M EH1 N T AH0 L IY0",
+    "livestream": "L AY1 V | S T R IY2 M",
+    "mispredict": "M IH0 S P R IH0 D IH1 K T",
+    "needlessness": "N IY1 D L AH0 S N AH0 S",
+    "professionalization": "P R AH0 F EH2 SH AH0 N AH0 L AY2 Z EY1 SH AH0 N",
+    "professionalisation": "P R AH0 F EH2 SH AH0 N AH0 L AY2 Z EY1 SH AH0 N",
+    "serially": "S IH1 R IY0 AH0 L IY0",
+    "sustainably": "S AH0 S T EY1 N AH0 B L IY0",
+    "systematicness": "S IH2 S T AH0 M AE1 T IH0 K N AH0 S",
+    "underestimation": "AH2 N D ER0 EH2 S T AH0 M EY1 SH AH0 N",
+    "unsustainability": "AH0 N S AH0 S T EY2 N AH0 B IH1 L IH0 T IY0",
+    "worshipper": "W ER1 SH AH0 P ER0",
 }
 
 
