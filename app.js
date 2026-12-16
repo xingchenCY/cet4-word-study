@@ -4,22 +4,22 @@
   const books = {
     full: {
       label: "四级完整词表",
-      descriptor: "大学英语四级 · 完整词库",
+      category: "大学英语四级",
       words: window.CET4_WORDS || []
     },
     common: {
       label: "四级常用词（ECDICT）",
-      descriptor: "大学英语四级 · ECDICT 常用词汇",
+      category: "大学英语四级",
       words: window.CET4_COMMON_WORDS || []
     },
     graduate: {
       label: "考研英语大纲词汇",
-      descriptor: "考研英语 · 大纲词汇",
+      category: "考研英语",
       words: window.GRADUATE_WORDS || []
     },
     lianlian: {
       label: "恋恋有词 · 真题词汇",
-      descriptor: "考研英语 · 恋恋有词分层词汇",
+      category: "考研英语",
       words: window.LIANLIAN_WORDS || []
     }
   };
@@ -48,11 +48,9 @@
 
   const nodes = {
     title: document.getElementById("page-title"),
-    description: document.getElementById("page-description"),
-    headingNote: document.getElementById("heading-note"),
+    bookCategory: document.getElementById("book-category"),
     bookSelect: document.getElementById("book-select"),
-    bookSize: document.getElementById("book-size"),
-    breadcrumb: document.getElementById("breadcrumb"),
+    progressMenu: document.querySelector(".progress-menu"),
     panelKicker: document.getElementById("panel-kicker"),
     panelTitle: document.getElementById("panel-title"),
     resultSummary: document.getElementById("result-summary"),
@@ -108,7 +106,7 @@
   }
 
   function pdfBook(words) {
-    return { label: "考纲高频词（PDF 原顺序）", descriptor: "大学英语四级 · PDF 原顺序", words };
+    return { label: "考纲高频词（PDF 原顺序）", category: "大学英语四级", words };
   }
 
   function createEmptyState() {
@@ -274,10 +272,11 @@
     return '<tr>' +
       '<td class="word-order">' + String(word.id).padStart(2, "0") + '</td>' +
       '<td class="word-name">' + renderSpeakButton(word.word,
-        '<span class="word-title">' + escapeHtml(word.word) + '</span>', "") +
+        '<span class="word-title" lang="en">' + escapeHtml(word.word) + '</span>', "") +
         renderPronunciations(word) +
       '</td>' +
-      '<td class="word-meaning">' + escapeHtml(word.meaning || "暂无释义") +
+      '<td class="word-meaning">' +
+        escapeHtml((word.meaning || "暂无释义").replace(/(?:\\r)?\\n|\r?\n/g, "；")) +
         '<details class="similar-words" data-word="' + escapeHtml(word.word) + '">' +
           '<summary>形近词</summary><div class="similar-words-content"></div>' +
         '</details></td>' +
@@ -334,11 +333,10 @@
     nodes.empty.hidden = hasWords;
     nodes.footer.hidden = !hasWords;
     nodes.rows.innerHTML = shown.map(renderWordRow).join("");
-    if (currentBookId === "pdf" && view === "list") {
-      nodes.panelKicker.textContent = unimportedPdfBook.descriptor + (pdfPages && hasWords ? " · 第 " + page + " 页" : "");
-    }
+    nodes.panelKicker.hidden = !pdfPages || !hasWords;
+    nodes.panelKicker.textContent = pdfPages && hasWords ? "PDF 第 " + page + " 页" : "";
     nodes.resultSummary.textContent = results.length
-      ? results.length.toLocaleString("zh-CN") + " 个词 · " + (startIndex + 1) + "–" + endIndex
+      ? (startIndex + 1).toLocaleString("zh-CN") + "–" + endIndex.toLocaleString("zh-CN") + " / " + results.length.toLocaleString("zh-CN") + " 词"
       : "0 个词";
     document.getElementById("range-label").textContent = results.length
       ? "显示 " + (startIndex + 1) + "–" + endIndex + " 个，共 " + results.length.toLocaleString("zh-CN") + " 个"
@@ -384,16 +382,11 @@
     const needsPdf = book === unimportedPdfBook;
     const reviewMode = view === "review";
     nodes.bookSelect.value = currentBookId;
-    nodes.bookSize.textContent = needsPdf ? (personalPdf ? "" : "待导入") : words.length.toLocaleString("zh-CN") + " 词";
     nodes.controls.hidden = needsPdf;
     document.getElementById("default-book-source").hidden = currentBookId === "pdf";
     document.getElementById("pdf-book-source").hidden = currentBookId !== "pdf" || needsPdf;
-    nodes.breadcrumb.textContent = "我的词库 / " + book.label;
-    nodes.title.textContent = reviewMode ? "待复习" : book.label;
-    nodes.description.textContent = reviewMode
-      ? "记住后点“认识了”即可移出列表。"
-      : "附美式音标与中文释义，点击单词可听发音，点“不会”加入复习。";
-    nodes.panelKicker.textContent = reviewMode ? "回顾已标记的词" : book.descriptor;
+    nodes.bookCategory.textContent = book.category;
+    nodes.title.textContent = book.label;
     nodes.panelTitle.textContent = reviewMode ? "待复习单词" : "词汇列表";
     nodes.search.setAttribute("aria-label", reviewMode ? "搜索待复习单词" : "搜索词汇");
     renderNavigation();
@@ -443,6 +436,13 @@
   }
 
   document.addEventListener("click", event => {
+    if (nodes.progressMenu.open && !nodes.progressMenu.contains(event.target)) nodes.progressMenu.open = false;
+
+    if (event.target.closest(".skip-link")) {
+      event.preventDefault();
+      focusWordList();
+      return;
+    }
     const viewButton = event.target.closest("[data-view]");
     if (viewButton) {
       view = viewButton.dataset.view;
@@ -471,11 +471,13 @@
     if (event.target.closest("#previous-page") && page > 1) {
       page -= 1;
       renderRows();
+      focusWordList();
       return;
     }
     if (event.target.closest("#next-page")) {
       page += 1;
       renderRows();
+      focusWordList();
       return;
     }
     if (event.target.closest("#empty-action")) {
@@ -490,6 +492,12 @@
       page = 1;
       renderPage();
     }
+  });
+
+  nodes.progressMenu.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !nodes.progressMenu.open) return;
+    nodes.progressMenu.open = false;
+    nodes.progressMenu.querySelector("summary").focus();
   });
 
   nodes.pageJump.addEventListener("submit", event => {
@@ -540,7 +548,7 @@
 
   function renderBookOptions() {
     nodes.bookSelect.replaceChildren(...Object.entries(books).map(([bookId, book]) =>
-      new Option(book.label + " · " + book.words.length + "词", bookId)));
+      new Option(book.label, bookId)));
     if (!books.pdf) nodes.bookSelect.add(new Option(unimportedPdfBook.label + (personalPdf ? "" : " · 待导入"), "pdf"));
   }
 
@@ -861,6 +869,7 @@
   const syncWordIds = Object.fromEntries(Object.keys(books).map(id =>
     [id, indexSyncWords(books[id].words)]));
   const syncToggle = document.getElementById("open-sync");
+  const syncButtonLabel = document.getElementById("sync-button-label");
   const syncPanel = document.getElementById("sync-panel");
   const syncForm = document.getElementById("sync-form");
   const syncCodeInput = document.getElementById("sync-code");
@@ -880,7 +889,7 @@
     onStatus(status) {
       if (progressSync) updateSyncControls();
       syncStatus.textContent = syncMessages[status] || syncMessages.error;
-      if (status !== "idle") syncToggle.textContent = status === "synced" ? "云端同步 · 已同步" : "云端同步";
+      if (status !== "idle") syncButtonLabel.textContent = status === "synced" ? "已同步" : "云端同步";
     }
   });
 
@@ -890,7 +899,7 @@
     syncConnected.hidden = !progressSync.code;
     if (!progressSync.code) {
       hideSyncCode();
-      syncToggle.textContent = "云端同步";
+      syncButtonLabel.textContent = "云端同步";
     }
   }
 
