@@ -35,6 +35,9 @@
     ? Math.max(1, Number(pageParam))
     : 1;
   const pageSize = 25;
+  const compactPageSize = 75;
+  const compactViewKey = "cet4-word-study-compact-v1";
+  let compactView = loadCompactView();
   let progressSync;
   let currentBookId = openPdf ? "pdf" : loadSelectedBook();
   let words = (books[currentBookId] ?? unimportedPdfBook).words;
@@ -58,6 +61,7 @@
     rows: document.getElementById("word-rows"),
     table: document.getElementById("word-table"),
     controls: document.getElementById("word-controls"),
+    densityToggle: document.getElementById("toggle-density"),
     empty: document.getElementById("empty-state"),
     emptyTitle: document.getElementById("empty-title"),
     emptyDescription: document.getElementById("empty-description"),
@@ -76,6 +80,14 @@
 
   function normalizedWord(word) {
     return word.trim().toLowerCase();
+  }
+
+  function loadCompactView() {
+    try {
+      return localStorage.getItem(compactViewKey) === "true";
+    } catch {
+      return false;
+    }
   }
 
   function parsePdfWords(data) {
@@ -275,11 +287,11 @@
         '<span class="word-title" lang="en">' + escapeHtml(word.word) + '</span>', "") +
         renderPronunciations(word) +
       '</td>' +
-      '<td class="word-meaning">' +
-        escapeHtml((word.meaning || "暂无释义").replace(/(?:\\r)?\\n|\r?\n/g, "；")) +
+      '<td class="word-meaning"><div class="definition-layout"><span>' +
+        escapeHtml((word.meaning || "暂无释义").replace(/(?:\\r)?\\n|\r?\n/g, "；")) + '</span>' +
         '<details class="similar-words" data-word="' + escapeHtml(word.word) + '">' +
           '<summary>形近词</summary><div class="similar-words-content"></div>' +
-        '</details></td>' +
+        '</details></div></td>' +
       '<td class="row-actions"><div class="action-group">' +
         '<button class="action-button known" type="button" data-action="known" data-id="' + key + '" aria-pressed="' + known + '" aria-label="' + (known ? "取消 " + escapeHtml(word.word) + " 已认识标记" : "将 " + escapeHtml(word.word) + " 标记为认识") + '">' + firstLabel + '</button>' +
         '<button class="action-button review" type="button" data-action="review" data-id="' + key + '" aria-pressed="' + inReview + '" aria-label="' + escapeHtml(reviewActionLabel) + '">' + secondLabel + '</button>' +
@@ -317,33 +329,50 @@
     }).join("") + '</ul>' : '<p>暂未找到拼写足够接近的词。</p>';
   }, true);
 
+  function usesPdfPages() {
+    return currentBookId === "pdf" && view === "list" && filter === "all" && !query.trim();
+  }
+
   function renderRows() {
     const results = filteredWords();
-    const pdfPages = currentBookId === "pdf" && view === "list" && filter === "all" && !query.trim();
-    const rowsPerPage = pdfPages ? 32 : pageSize;
+    const pdfPages = usesPdfPages();
+    const rowsPerPage = pdfPages ? 32 : compactView ? compactPageSize : pageSize;
     const firstPageSize = pdfPages ? 20 : rowsPerPage;
     const pageCount = 1 + Math.max(0, Math.ceil((results.length - firstPageSize) / rowsPerPage));
     page = Math.min(page, pageCount);
-    const startIndex = page === 1 ? 0 : firstPageSize + (page - 2) * rowsPerPage;
-    const endIndex = Math.min(firstPageSize + (page - 1) * rowsPerPage, results.length);
+    const lastPage = pdfPages && compactView && page > 1 ? Math.min(pageCount, page + 1) : page;
+    const startIndex = pdfPages
+      ? page === 1 ? 0 : firstPageSize + (page - 2) * rowsPerPage
+      : (page - 1) * rowsPerPage;
+    const endIndex = pdfPages
+      ? Math.min(firstPageSize + (lastPage - 1) * rowsPerPage, results.length)
+      : Math.min(page * rowsPerPage, results.length);
     const shown = results.slice(startIndex, endIndex);
     const hasWords = shown.length > 0;
-    shown.forEach(word => window.wordAudio.preload(word.word));
+    shown.slice(0, pdfPages && !compactView ? rowsPerPage : pageSize)
+      .forEach(word => window.wordAudio.preload(word.word));
+    nodes.table.classList.toggle("is-compact", compactView);
+    nodes.densityToggle.setAttribute("aria-pressed", String(compactView));
+    const densityLabel = compactView ? "常规" : "紧凑";
+    nodes.densityToggle.querySelector("span").textContent = densityLabel;
+    nodes.densityToggle.setAttribute("aria-label", "切换到" + densityLabel + "版");
+    nodes.densityToggle.title = "切换到" + densityLabel + "版";
     nodes.table.hidden = !hasWords;
     nodes.empty.hidden = hasWords;
     nodes.footer.hidden = !hasWords;
     nodes.rows.innerHTML = shown.map(renderWordRow).join("");
     nodes.panelKicker.hidden = !pdfPages || !hasWords;
-    nodes.panelKicker.textContent = pdfPages && hasWords ? "PDF 第 " + page + " 页" : "";
+    const pageLabel = lastPage === page ? String(page) : page + "–" + lastPage;
+    nodes.panelKicker.textContent = pdfPages && hasWords ? "PDF 第 " + pageLabel + " 页" : "";
     nodes.resultSummary.textContent = results.length
       ? (startIndex + 1).toLocaleString("zh-CN") + "–" + endIndex.toLocaleString("zh-CN") + " / " + results.length.toLocaleString("zh-CN") + " 词"
       : "0 个词";
     document.getElementById("range-label").textContent = results.length
       ? "显示 " + (startIndex + 1) + "–" + endIndex + " 个，共 " + results.length.toLocaleString("zh-CN") + " 个"
       : "共 0 个词";
-    document.getElementById("page-number").textContent = (pdfPages ? "PDF " : "") + page + " / " + pageCount;
+    document.getElementById("page-number").textContent = (pdfPages ? "PDF " : "") + pageLabel + " / " + pageCount;
     document.getElementById("previous-page").disabled = page <= 1;
-    document.getElementById("next-page").disabled = page >= pageCount;
+    document.getElementById("next-page").disabled = lastPage >= pageCount;
     nodes.pageJumpInput.max = pageCount;
     nodes.pageJumpInput.setAttribute("aria-label", pdfPages ? "跳转 PDF 页码" : "跳转页码");
     if (document.activeElement !== nodes.pageJumpInput) nodes.pageJump.reset();
@@ -469,13 +498,14 @@
       return;
     }
     if (event.target.closest("#previous-page") && page > 1) {
-      page -= 1;
+      if (compactView && usesPdfPages()) page = page === 2 ? 1 : page === 3 ? 2 : Math.max(1, page - 2);
+      else page -= 1;
       renderRows();
       focusWordList();
       return;
     }
     if (event.target.closest("#next-page")) {
-      page += 1;
+      page += compactView && usesPdfPages() && page > 1 ? 2 : 1;
       renderRows();
       focusWordList();
       return;
@@ -498,6 +528,20 @@
     if (event.key !== "Escape" || !nodes.progressMenu.open) return;
     nodes.progressMenu.open = false;
     nodes.progressMenu.querySelector("summary").focus();
+  });
+
+  nodes.densityToggle.addEventListener("click", () => {
+    const pdfPages = usesPdfPages();
+    const firstIndex = pdfPages ? page : (page - 1) * (compactView ? compactPageSize : pageSize);
+    compactView = !compactView;
+    if (pdfPages) page = firstIndex;
+    else page = 1 + Math.floor(firstIndex / (compactView ? compactPageSize : pageSize));
+    try {
+      localStorage.setItem(compactViewKey, String(compactView));
+    } catch {
+      // The current view can still be switched when storage is unavailable.
+    }
+    renderRows();
   });
 
   nodes.pageJump.addEventListener("submit", event => {

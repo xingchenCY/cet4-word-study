@@ -125,7 +125,9 @@ button, summary, select { cursor: pointer; }
 .filter-button:hover { color: var(--accent-strong); background: var(--soft); }
 .filter-button[aria-pressed="true"] { border-color: #e1d8f6; color: var(--accent-strong); background: var(--tint); }
 .filter-count { margin-left: 5px; font-size: 11px; font-variant-numeric: tabular-nums; }
-.search-box { width: min(330px, 100%); min-height: 42px; display: flex; align-items: center; gap: 8px; margin-left: auto; padding: 0 11px; border: 1px solid var(--strong-line); border-radius: 9px; color: var(--muted); background: var(--soft); }
+.density-button { display: inline-flex; flex: none; align-items: center; gap: 6px; border-color: var(--strong-line); }
+.density-button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; }
+.search-box { width: min(330px, 100%); min-width: 0; min-height: 42px; display: flex; align-items: center; gap: 8px; margin-left: auto; padding: 0 11px; border: 1px solid var(--strong-line); border-radius: 9px; color: var(--muted); background: var(--soft); }
 .search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--tint); }
 .search-box input { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font-size: 14px; }
 .search-box input::placeholder { color: var(--muted); }
@@ -168,6 +170,19 @@ tbody tr:hover { background: #f9f6fe; }
 .action-button.known[aria-pressed="true"] { border-color: #b7d9c6; color: var(--green); background: var(--green-bg); }
 .action-button.review[aria-pressed="true"] { border-color: #ebcd9f; color: var(--amber); background: var(--amber-bg); }
 .action-button:active, .page-button:active:not(:disabled) { transform: translateY(1px); }
+
+.is-compact td { padding-block: 5px; vertical-align: middle; }
+.is-compact .word-title { font-size: 19px; }
+.is-compact .word-speak { min-height: 25px; gap: 6px; }
+.is-compact .speaker-icon { width: 23px; height: 23px; padding: 4px; }
+.is-compact .word-ipa { margin-top: 0; font-size: 12px; line-height: 1.2; }
+.is-compact .word-meaning { font-size: 13px; line-height: 1.45; }
+.is-compact .definition-layout:not(:has(.similar-words[open])) {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px;
+}
+.is-compact .similar-words { margin-top: 0; }
+.is-compact .similar-words summary { min-height: 30px; white-space: nowrap; }
+.is-compact .action-button { min-height: 32px; padding-inline: 8px; font-size: 12px; }
 
 .empty-state { padding: 52px 20px 60px; border-top: 1px solid var(--line); text-align: center; }
 .empty-mark { width: 47px; height: 47px; display: grid; place-items: center; margin: 0 auto 13px; border-radius: 13px; color: var(--accent-strong); background: var(--tint); }
@@ -212,10 +227,13 @@ tbody tr:hover { background: #f9f6fe; }
   .book-control select, .sync-panel input { font-size: 16px; }
   .stats { margin-bottom: 14px; }
   .panel-heading { padding: 12px 14px 0; }
-  .controls { flex-wrap: wrap-reverse; gap: 7px; padding: 7px 14px 10px; }
-  .search-box { min-height: 44px; }
+  .controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; padding: 7px 14px 10px; }
+  .filter-tabs { grid-row: 2; grid-column: 1 / -1; }
+  .filter-tabs:empty { display: none; }
+  .search-box { grid-row: 1; grid-column: 1; width: 100%; min-height: 44px; }
   .search-box input { font-size: 16px; }
   .filter-button { min-height: 44px; }
+  .density-button { grid-row: 1; grid-column: 2; }
   table, tbody { display: block; }
   thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   tbody tr { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 8px; padding: 11px 14px 13px; border-top: 1px solid var(--line); }
@@ -231,6 +249,11 @@ tbody tr:hover { background: #f9f6fe; }
   .action-group { justify-content: flex-start; }
   .action-button, .page-jump input, .table-footer .page-button, .sync-panel .page-button { min-height: 44px; }
   .action-button { flex: 1; }
+  .is-compact tbody tr { grid-template-columns: 26px minmax(0, 1fr); column-gap: 6px; padding: 3px 12px 7px; }
+  .is-compact td { padding-block: 0; }
+  .is-compact td.word-order { padding-top: 14px; }
+  .is-compact .word-speak, .is-compact .action-button, .is-compact .similar-words summary { min-height: 44px; }
+  .is-compact .word-meaning { margin-top: 0; }
   .table-footer { padding: 10px 13px; }
   .page-jump input { font-size: 16px; }
 }
